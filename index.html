@@ -320,6 +320,7 @@ footer .fp{display:inline-block;padding:6px 14px;border-radius:999px;font-size:1
   <a class="tab" href="#fechamento" data-tab="fechamento"><svg viewBox="0 0 24 24"><path d="M4 20V11M10 20V5M16 20v-7M21 20H3"/></svg>Fechamento</a>
  </nav>
  <button class="btn sm" data-act="tutorial">Como usar</button>
+ <button class="btn sm" data-act="sair" id="bSair" hidden>Sair</button>
  <div class="today"><b id="hoje" hidden></b><span class="sync" id="sync"><i></i><span>Abrindo…</span></span></div>
  </div>
 </header>
@@ -331,13 +332,17 @@ footer .fp{display:inline-block;padding:6px 14px;border-radius:999px;font-size:1
  <section class="view" id="v-estoque" hidden></section>
  <section class="view" id="v-fechamento" hidden></section>
 </main>
-<footer class="wrap" id="foot"><span class="fp">Os dados ficam guardados neste aparelho. Os nomes, telefones e preços do exemplo são fictícios.</span></footer>
+<footer class="wrap" id="foot"><span class="fp">Os dados ficam guardados na internet e só abrem com login. Os nomes, telefones e preços do exemplo são fictícios.</span></footer>
 </div>
 <div class="ov" id="ov" hidden><div class="mod" role="dialog" aria-modal="true" aria-labelledby="mtitle" id="mod"></div></div>
 <div id="tut" hidden><div class="thl" id="thl"></div><div class="tbox" id="tbox" role="dialog" aria-live="polite"></div></div>
 <div class="toast" id="toast" role="status" hidden><span id="tmsg"></span><button id="tundo" hidden>Desfazer</button></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 {
+/* ---------- banco de dados (Supabase) ---------- */
+const SB_URL='https://yxkkqateqyfsnpueifsp.supabase.co';
+const SB_KEY='sb_publishable_U2BMsO7lFAytreCAZAiUpg_rxbZtGrP';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const BRL=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
@@ -395,7 +400,7 @@ const custoOf=i=>i.custo!=null?num(i.custo):((S.estoque.find(p=>p.id===i.prodId)
 
 /* ---------- guardar ---------- */
 const LS='cleide-agenda-v1';
-let col=null,mode='pending',loaded=false,inflight=0,failed=false;
+let sb=null,mode='pending',loaded=false,inflight=0,failed=false;
 const last={},dirty=new Set(),chains={},years=new Set();
 function names(){const ys=new Set(years);S.atend.forEach(a=>ys.add(a.data.slice(0,4)));S.gastos.forEach(g=>ys.add(g.data.slice(0,4)));ys.forEach(y=>years.add(y));return['clientes','estoque','servicos','cfg',...[...ys].flatMap(y=>['atend-'+y,'gastos-'+y])]}
 function body(n){if(n==='cfg')return{cfg:S.cfg};if(n.startsWith('atend-'))return{items:S.atend.filter(a=>a.data.startsWith(n.slice(6)))};if(n.startsWith('gastos-'))return{items:S.gastos.filter(g=>g.data.startsWith(n.slice(7)))};return{items:S[n]}}
@@ -405,19 +410,19 @@ function save(){
  if(mode!=='cloud'){setSync('Salvo neste aparelho',mode!=='local');render();return}
  for(const n of names()){const j=JSON.stringify(body(n));if(last[n]!==j){last[n]=j;dirty.add(n)}}
  for(const n of[...dirty]){dirty.delete(n);inflight++;setSync('Salvando…');const b=JSON.parse(last[n]);
-  chains[n]=(chains[n]||Promise.resolve()).then(()=>col.doc(n).set(b)).then(()=>{failed=false},e=>{console.warn(e);failed=true}).finally(()=>{inflight--;if(!inflight)setSync(failed?'Guardado só neste aparelho':'Tudo salvo',failed)})}
+  chains[n]=(chains[n]||Promise.resolve()).then(()=>sb.from('agenda_docs').upsert({id:n,data:b,updated_at:new Date().toISOString()})).then(r=>{if(r&&r.error)throw r.error;failed=false},e=>{console.warn(e);failed=true;delete last[n]}).finally(()=>{inflight--;if(!inflight)setSync(failed?'Sem internet: guardado neste aparelho, envio quando voltar':'Tudo salvo',failed)})}
  render()}
-function applySnap(snap){
+function applyRows(rows){
  if(inflight||dirty.size)return;
  const n={clientes:[],atend:[],estoque:[],gastos:[],servicos:[],cfg:{}};
- for(const d of snap.docs){const v=clone(d.data()||{});const id=d.id;last[id]=JSON.stringify(v);
+ for(const d of rows){const v=clone(d.data||{});const id=d.id;last[id]=JSON.stringify(v);
   if(id==='cfg')n.cfg=v.cfg||{};
   else if(id.startsWith('atend-')){years.add(id.slice(6));n.atend.push(...(v.items||[]))}
   else if(id.startsWith('gastos-')){years.add(id.slice(7));n.gastos.push(...(v.items||[]))}
   else if(Array.isArray(n[id]))n[id]=v.items||[]}
- if(!snap.metadata.fromCache)loaded=true;
- if(snap.empty&&!snap.metadata.fromCache&&S.cfg.started){save();return}
- if(!snap.empty)S=n;
+ loaded=true;
+ if(!rows.length&&S.cfg.started){save();return}
+ if(rows.length)S=n;
  try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}
  render()}
 try{const c=JSON.parse(localStorage.getItem(LS)||'null');if(c&&typeof c==='object')S={...S,...c}}catch(e){}
@@ -437,9 +442,12 @@ function render(){
  const devs=new Set(S.atend.filter(deve).map(a=>a.clienteId||a.id)).size,low=S.estoque.filter(p=>prodLevel(p)!=='ok').length;
  $('#cntDeve').hidden=!devs;$('#cntDeve').textContent=devs;$('#cntEst').hidden=!low;$('#cntEst').textContent=low;
  const v=$('#v-'+tab);
+ $('#bSair').hidden=mode!=='cloud';
+ if(mode==='login'){$('#demo').hidden=true;if(!v.querySelector('#flogin'))v.innerHTML=loginV();return}
  if(!S.cfg.started){v.innerHTML=(mode==='pending'||(mode==='cloud'&&!loaded))?'<div class="card empty"><b>Abrindo sua agenda…</b>Só um instante.</div>':welcome();return}
  v.innerHTML={agenda:vAgenda,clientes:vClientes,'quem-deve':vDeve,estoque:vEstoque,fechamento:vFech}[tab]();
 }
+function loginV(){return`<div class="panel welcome"><h2>Entrar na agenda</h2><p>Use o e-mail e a senha que você recebeu para esta agenda.</p><form id="flogin" style="text-align:left"><label class="f" for="lEmail">E-mail</label><input class="in" id="lEmail" type="email" autocomplete="username" required><label class="f" for="lSenha">Senha</label><input class="in" id="lSenha" type="password" autocomplete="current-password" required><p class="err" id="lErr" hidden></p><div class="mf"><button class="btn pri big" type="submit" id="lBtn">Entrar</button></div></form></div>`}
 function welcome(){return`<div class="panel welcome"><h2>Bem-vinda, Cleide!</h2><p>Aqui você marca os horários, vende produtos, vê quem está te devendo, cuida do estoque e faz o fechamento do mês. Tudo fica guardado sozinho.</p><div class="chips"><button class="btn pri big" data-act="comecar">Começar a usar</button><button class="btn big" data-act="exemplo">Ver com exemplos</button></div><p class="note">Com exemplos você treina à vontade. Depois é só apertar “Apagar exemplos”.</p></div>`}
 
 function apCard(a){
@@ -875,17 +883,40 @@ document.addEventListener('change',e=>{const t=e.target;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#tut').hidden)tutGo(99);else if(!$('#ov').hidden)closeM()}});
 $('#tundo').addEventListener('click',()=>{if(undoSnap){S=undoSnap;undoSnap=null;save();toast('Desfeito')}});
 
+A.sair=()=>ask('Sair da agenda neste aparelho? Para voltar, é só entrar de novo com o e-mail e a senha.','Sim, sair',async()=>{closeM();try{await sb.auth.signOut()}catch(e){}try{localStorage.removeItem(LS)}catch(e){}location.reload()});
+
+/* ---------- login e sincronização ---------- */
+let chan=null,pullTo=null;
+async function pull(){
+ const r=await sb.from('agenda_docs').select('id,data');
+ if(r.error)throw r.error;
+ applyRows(r.data||[]);
+ if(!inflight&&!dirty.size)setSync(failed?'Sem internet: guardado neste aparelho, envio quando voltar':'Tudo salvo',failed)}
+async function startCloud(){
+ if(mode==='cloud')return;
+ mode='cloud';setSync('Conectando…');render();
+ try{await pull()}catch(e){console.warn(e);loaded=true;setSync('Sem internet agora. Usando o que está neste aparelho',true);render()}
+ chan=sb.channel('agenda').on('postgres_changes',{event:'*',schema:'public',table:'agenda_docs'},()=>{clearTimeout(pullTo);pullTo=setTimeout(()=>pull().catch(console.warn),400)}).subscribe();
+ if(failed)save()}
+addEventListener('online',()=>{if(mode==='cloud'){failed=false;save();pull().catch(console.warn)}});
+document.addEventListener('visibilitychange',()=>{if(mode==='cloud'&&!document.hidden)pull().catch(console.warn)});
+document.addEventListener('submit',async e=>{
+ if(e.target.id!=='flogin')return;e.preventDefault();
+ const em=$('#lEmail').value.trim(),pw=$('#lSenha').value,er=$('#lErr'),b=$('#lBtn');
+ er.hidden=true;b.disabled=true;b.textContent='Entrando…';
+ const r=await sb.auth.signInWithPassword({email:em,password:pw});
+ b.disabled=false;b.textContent='Entrar';
+ if(r.error){er.textContent=/invalid/i.test(r.error.message)?'E-mail ou senha errados. Confira e tente de novo.':'Não deu para entrar agora. Confira a internet e tente de novo.';er.hidden=false;return}
+ startCloud()});
+
 route();
 (async()=>{
- const off=()=>{mode='local';setSync('Salvo neste aparelho');render()};
- try{
-  if(!window.claude||!window.claude.use)return off();
-  const db=await window.claude.use('db'),u=await window.claude.use('user'),id=u&&await u.id();
-  if(!db||!id)return off();
-  col=db.collection('data/users/'+id);mode='cloud';setSync('Conectando…');render();
-  const tm=setTimeout(()=>setSync('Sem internet agora. Usando o que está neste aparelho',true),10000);
-  col.onSnapshot(s=>{if(!s.metadata.fromCache){clearTimeout(tm);if(!inflight)setSync('Tudo salvo')}applySnap(s)},err=>{clearTimeout(tm);console.warn(err);off()});
- }catch(e){console.warn(e);off()}
+ if(!window.supabase||SB_URL.startsWith('COLE')){mode='local';setSync('Sem conexão com o banco. Salvo neste aparelho',true);render();return}
+ sb=window.supabase.createClient(SB_URL,SB_KEY);
+ const {data}=await sb.auth.getSession();
+ if(data&&data.session)startCloud();
+ else{mode='login';setSync('Entre para ver a agenda');render()}
+ sb.auth.onAuthStateChange((ev,s)=>{if(ev==='SIGNED_OUT'&&mode==='cloud')location.reload()});
 })();
 }
 </script>
