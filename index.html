@@ -29,6 +29,7 @@
 --warn:light-dark(#8a5508,#efc27c);--warnbg:light-dark(#fcf0dc,#352a17);--sky:light-dark(#b8456a,#f5a3b8);--skybg:light-dark(#fde4eb,#4a2232)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--page);color:var(--ink);font:400 15px/1.5 Poppins,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-weight:400;letter-spacing:-.02em;line-height:1.15;margin:0}
@@ -442,8 +443,8 @@ function render(){
  const devs=new Set(S.atend.filter(deve).map(a=>a.clienteId||a.id)).size,low=S.estoque.filter(p=>prodLevel(p)!=='ok').length;
  $('#cntDeve').hidden=!devs;$('#cntDeve').textContent=devs;$('#cntEst').hidden=!low;$('#cntEst').textContent=low;
  const v=$('#v-'+tab);
- $('#bSair').hidden=mode!=='cloud';
- if(mode==='login'){$('#demo').hidden=true;if(!v.querySelector('#flogin'))v.innerHTML=loginV();return}
+ $('#bSair').hidden=mode!=='cloud';document.querySelector('[data-act=tutorial]').hidden=false;
+ if(mode==='login'){$('#demo').hidden=true;$('#cntDeve').hidden=true;$('#cntEst').hidden=true;document.querySelector('[data-act=tutorial]').hidden=true;if(!v.querySelector('#flogin'))v.innerHTML=loginV();return}
  if(!S.cfg.started){v.innerHTML=(mode==='pending'||(mode==='cloud'&&!loaded))?'<div class="card empty"><b>Abrindo sua agenda…</b>Só um instante.</div>':welcome();return}
  v.innerHTML={agenda:vAgenda,clientes:vClientes,'quem-deve':vDeve,estoque:vEstoque,fechamento:vFech}[tab]();
 }
