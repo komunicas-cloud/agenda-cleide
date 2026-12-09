@@ -931,13 +931,14 @@ function comandoFala(txt,ctx){
  let resto=ow.slice(i+1).join(' ').replace(/^\s*(?:o|a)?\s*(?:hor[aá]rio|atendimento|hora|cliente)\s+(?:da|do|de)\s+/i,'').replace(/^\s*(?:da|do|de)\s+/i,'');
  let de=resto,para='';
  if(tipo==='mover'){const m=resto.match(/^(.*?)\s+(?:para|pra|pro|pras)\s+(.*)$/i);if(!m)return{tipo,erro:'Não entendi para quando mudar.'};de=m[1];para=m[2]}
- const r=entenderFala(de,ctx);if(!r.nome)return{tipo,erro:'Não entendi o nome da cliente.'};
- const ids=new Set(r.cands),pw=semAc(r.nome).split(' ').filter(w=>!STOPW.has(w)).map(fon);
- let ats=ctx.atend.filter(a=>a.tipo!=='venda'&&a.status==='agendado'&&a.data>=ctx.hoje&&(ids.size?ids.has(a.clienteId):pw.every(x=>semAc(a.nome||'').split(/\s+/).map(fon).includes(x))));
+ const r=entenderFala(de,ctx);if(!r.nome&&!r.hora)return{tipo,erro:'Não entendi o nome da cliente.'};
+ const ids=new Set(r.cands),pw=semAc(r.nome).split(' ').filter(w=>w&&!STOPW.has(w)).map(fon);
+ let ats=ctx.atend.filter(a=>a.tipo!=='venda'&&a.status==='agendado'&&a.data>=ctx.hoje&&(!r.nome||(ids.size?ids.has(a.clienteId):pw.every(x=>semAc(a.nome||'').split(/\s+/).map(fon).includes(x)))));
+ if(!r.nome&&!r.data)ats=ats.filter(a=>a.data===ctx.hoje);
  if(r.data)ats=ats.filter(a=>a.data===r.data);if(r.hora){const mm=h=>(hm(h)%720);ats=ats.filter(a=>mm(a.hora)===mm(r.hora))}
  ats.sort((a,b)=>(a.data+a.hora).localeCompare(b.data+b.hora));
- if(!ats.length)return{tipo,nome:r.nome,erro:'Não achei horário marcado da '+r.nome+(r.data?' nesse dia':'')+'.'};
- if(ats.length>1)return{tipo,nome:r.nome,erro:'A '+r.nome+' tem '+ats.length+' horários marcados. Fale o dia para eu saber qual.'};
+ if(!ats.length)return{tipo,nome:r.nome,erro:r.nome?'Não achei horário marcado da '+r.nome+(r.data?' nesse dia':'')+'.':'Não achei horário marcado nessa hora.'};
+ if(ats.length>1)return{tipo,nome:r.nome,erro:r.nome?'A '+r.nome+' tem '+ats.length+' horários marcados. Fale o dia para eu saber qual.':'Tem '+ats.length+' horários nessa hora. Fale o nome da cliente.'};
  const a=ats[0];if(tipo==='desm')return{tipo,at:a};
  const n=entenderFala(para,{...ctx,clientes:[]});if(!n.data&&!n.hora)return{tipo,at:a,erro:'Não entendi para quando mudar.'};
  return{tipo,at:a,data:n.data||a.data,hora:n.hora||a.hora}}
@@ -1109,8 +1110,8 @@ async function startCloud(){
 addEventListener('online',()=>{if(mode==='cloud'){failed=false;save();pull().catch(console.warn)}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)novaVersao();if(mode==='cloud'&&!document.hidden)pull().then(pedidosAlexa).catch(console.warn)});
 /* Atualiza sozinho quando sai versão nova do site (só se nada estiver aberto na tela). */
-const VERSAO='2026-12-09c';
-async function novaVersao(){if(location.protocol==='file:')return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const VERSAO='([^']+)'/);if(m&&m[1]!==VERSAO&&$('#ov').hidden)location.reload()}catch(e){}}
+const VERSAO='2026-12-09d';
+async function novaVersao(){if(location.protocol==='file:')return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const VERSAO='([^']+)'/);if(m&&m[1]!==VERSAO&&$('#ov').hidden)location.replace(location.pathname+'?v='+encodeURIComponent(m[1]))}catch(e){}}
 setInterval(novaVersao,5*60*1000);
 document.addEventListener('submit',async e=>{
  if(e.target.id!=='flogin')return;e.preventDefault();
