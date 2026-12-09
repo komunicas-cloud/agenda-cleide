@@ -241,6 +241,13 @@ label.f small{font-weight:400;color:var(--soft)}
 .vit>span:first-child{flex:1;min-width:0}
 .vit .money{white-space:nowrap}
 .vfalta{color:var(--due);font-weight:500}
+.hlink{font:inherit;color:inherit;text-align:left;cursor:pointer}
+.hfig.hlink{background:none;border-top:0;border-right:0;border-bottom:0;padding-top:0;padding-bottom:0;padding-right:0;margin:0}
+.hlink:hover small{text-decoration:underline}
+.ent{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;text-align:left;font:inherit;color:inherit;background:none;border:0;border-top:1px solid var(--line);padding:10px 2px;cursor:pointer}
+.ent small{color:var(--soft);font-size:13px}
+.ent>span:first-child{flex:1;min-width:0}
+.ent .money{white-space:nowrap}
 .err{color:var(--due);font-weight:500;margin-top:8px;font-size:14px}
 footer{padding-block:0 26px}
 footer .fp{display:inline-block;padding:6px 14px;border-radius:999px;font-size:12.5px;color:var(--onsoft)}
@@ -428,6 +435,12 @@ function save(){
  for(const n of[...dirty]){dirty.delete(n);inflight++;setSync('Salvando…');const b=JSON.parse(last[n]);
   chains[n]=(chains[n]||Promise.resolve()).then(()=>sb.from('agenda_docs').upsert({id:n,data:b,updated_at:new Date().toISOString()})).then(r=>{if(r&&r.error)throw r.error;failed=false},e=>{console.warn(e);failed=true;delete last[n]}).finally(()=>{inflight--;if(!inflight)setSync(failed?'Sem internet: guardado neste aparelho, envio quando voltar':'Tudo salvo',failed)})}
  render()}
+function conserta(){let mud=false;
+ S.atend.forEach(a=>{if(ajustaPag(a)>0)mud=true});
+ if(!S.cfg.fix1){const tn=['teste alexa','teste funcao'],ok=a=>!(a.obs==='Marcado pela Alexa'&&tn.includes(String(a.nome).toLowerCase()));
+  S.atend=S.atend.filter(ok);S.clientes=S.clientes.filter(c=>!tn.includes(String(c.nome).toLowerCase())||S.atend.some(a=>a.clienteId===c.id));
+  S.cfg.alexa=(S.cfg.alexa||[]).filter(p=>!/^teste (incompleto|alexa|funcao)/i.test(p.texto));S.cfg.fix1=1;mud=true}
+ return mud}
 function applyRows(rows){
  if(inflight||dirty.size)return;
  const n={clientes:[],atend:[],estoque:[],gastos:[],servicos:[],cfg:{}};
@@ -438,7 +451,7 @@ function applyRows(rows){
   else if(Array.isArray(n[id]))n[id]=v.items||[]}
  loaded=true;
  if(!rows.length&&S.cfg.started){save();return}
- if(rows.length)S=n;
+ if(rows.length){S=n;if(conserta())setTimeout(save,0)}
  try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}
  render()}
 try{const c=JSON.parse(localStorage.getItem(LS)||'null');if(c&&typeof c==='object')S={...S,...c}}catch(e){}
@@ -507,7 +520,7 @@ function vAgenda(){
  const isHoje=dia===today(),d=pd(dia);
  return`<div class="agrid">
   <div class="glass hero"><h2>${isHoje?'Agenda de hoje':'Agenda'}</h2>
-   <div class="hrow"><div class="hfig"><small>Clientes no dia</small><b>${ok.length}</b></div><div class="hfig"><small>Recebido no dia</small><b>${R(rec)}</b></div></div>
+   <div class="hrow"><div class="hfig"><small>Clientes no dia</small><b>${ok.length}</b></div><button class="hfig hlink" data-act="verEntrou" data-d="${dia}"><small>Recebido no dia ›</small><b>${R(rec)}</b></button></div>
    <div class="hbtn"><button class="btn pri big" data-act="novo"><span class="plus">+</span> Marcar horário</button><button class="btn big vbtn" data-act="falar"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg> Marcar falando</button><button class="btn big" data-act="venda"><span class="plus">+</span> Vender produto</button></div></div>
   ${miniCal()}
   <section class="card sheet">
@@ -598,7 +611,7 @@ function vFech(){
  const ms=[];for(let i=11;i>=0;i--){const m=addM(mes,-i);ms.push({m,e:entrouM(m),g:gastoM(m)})}
  const mx2=Math.max(1,...ms.flatMap(x=>[x.e,x.g]));
  return`<div class="head"><div class="grow"><h2>Fechamento do mês</h2><p>Quanto entrou, quanto saiu e quanto sobrou. Conta o dinheiro na data em que a cliente pagou.</p></div><div class="mnav"><button class="ib" data-act="mes" data-v="-1" aria-label="Mês anterior">‹</button><b>${cap(mLabel(mes))}</b><button class="ib" data-act="mes" data-v="1" aria-label="Próximo mês">›</button></div></div>
- <div class="bigfigs"><div class="fig glass"><small>Entrou</small><b>${R(rec)}</b></div><div class="fig glass"><small>Gastos</small><b>${R(gt)}</b></div><div class="fig glass hl"><small>Sobrou para você</small><b>${R(sobra)}</b></div><div class="fig glass"><small>Ainda para receber</small><b>${R(aRec)}</b></div></div>
+ <div class="bigfigs"><button class="fig glass hlink" data-act="verEntrou" data-d="${mes}"><small>Entrou ›</small><b>${R(rec)}</b></button><div class="fig glass"><small>Gastos</small><b>${R(gt)}</b></div><div class="fig glass hl"><small>Sobrou para você</small><b>${R(sobra)}</b></div><div class="fig glass"><small>Ainda para receber</small><b>${R(aRec)}</b></div></div>
  <div class="figs3"><div class="fig glass"><small>Serviços feitos</small><b>${R(vs)}</b><small>${plural(fs.length,'atendimento','atendimentos')}</small></div><div class="fig glass"><small>Produtos vendidos</small><b>${R(vp)}</b><small>${plural(fv.length,'venda','vendas')} · custo ${R(custo)}</small></div><div class="fig glass"><small>Lucro com produtos</small><b>${R(lucro)}</b><small>${vp>0?Math.round(lucro/vp*100)+'% do que vendeu':'sem vendas'}</small></div></div>
  ${cmp}
  <div class="grid2"><div class="side">
@@ -623,6 +636,8 @@ function toast(msg,undo){$('#tmsg').textContent=msg;$('#tundo').hidden=!undo;$('
 function keep(){undoSnap=clone(S)}
 const chipsF=(cur,act)=>`<div class="chips">${FORMAS.map(f=>`<button class="chip${cur===f?' on':''}" data-act="${act}" data-v="${f}">${f}</button>`).join('')}</div>`;
 const payDate=d=>d&&d<today()?d:today();
+// Se o valor diminuiu e o que foi pago passou do total, tira a diferença dos últimos pagamentos.
+function ajustaPag(a){let over=r2(pago(a)-tot(a)),tirou=0;while(over>0.009&&a.pag&&a.pag.length){const l=a.pag[a.pag.length-1],v=num(l.valor);if(v<=over+0.009){a.pag.pop();over=r2(over-v);tirou=r2(tirou+v)}else{l.valor=r2(v-over);tirou=r2(tirou+over);over=0}}return tirou}
 const err=t=>{const e=$('#fErr');if(e){e.textContent=t;e.hidden=false;e.scrollIntoView({block:'center'})}};
 function stockEff(a){const m={};if(a&&a.status!=='faltou')a.itens.forEach(i=>{if(i.prodId)m[i.prodId]=(m[i.prodId]||0)+(+i.qtd||1)});return m}
 function applyStock(oldA,newA){const o=stockEff(oldA),n=stockEff(newA);new Set([...Object.keys(o),...Object.keys(n)]).forEach(id=>{const p=S.estoque.find(x=>x.id===id);if(p)p.qtd=Math.max(0,p.qtd+(o[id]||0)-(n[id]||0))})}
@@ -642,7 +657,7 @@ function openRec(id,pre={}){
  if(!a&&pre.clienteId){const c=S.clientes.find(x=>x.id===pre.clienteId);if(c){F.nome=c.nome;F.tel=c.tel||''}}
  drawRec()}
 function drawRec(){const T=tot(F),P=pago(F);
- openM(`${mh(F.id?'Ver ou mudar horário':'Marcar horário')}
+ openM(`${mh(F.done?'Atendimento feito':F.id?'Ver ou mudar horário':'Marcar horário')}${F.done?'<p class="note" style="margin:0 0 4px">Confira o nome, os serviços e os valores. Se mudou alguma coisa, é só corrigir aqui.</p>':''}
  <label class="f" for="fNome">Nome da cliente</label><input class="in" id="fNome" data-f="nome" list="dlCli" value="${esc(F.nome)}" autocomplete="off" placeholder="Comece a escrever o nome" autofocus>${cliList()}
  <label class="f" for="fTel">Telefone ou WhatsApp <small>(se for cliente nova)</small></label><input class="in" id="fTel" data-f="tel" inputmode="tel" value="${esc(F.tel)}" placeholder="(11) 90000-0000">
  <div class="two"><div><label class="f" for="fData">Dia</label><input class="in" id="fData" type="date" data-f="data" value="${F.data}"></div><div><label class="f" for="fHora">Hora</label><input class="in" id="fHora" type="time" data-f="hora" value="${F.hora}"></div></div>
@@ -655,19 +670,20 @@ function drawRec(){const T=tot(F),P=pago(F);
  ${pagList()}${F.status!=='faltou'?paySec(T,P,false):''}
  <label class="f" for="fObs">Anotação <small>(cor do esmalte, alergia…)</small></label><textarea class="in" id="fObs" data-f="obs">${esc(F.obs)}</textarea>
  <div id="fConf"></div><p class="err" id="fErr" hidden></p>
- <div class="mf"><button class="btn pri big" data-act="fSalvar">Salvar</button><button class="btn big" data-act="fechar">Cancelar</button>${F.id?'<button class="btn big danger" data-act="fApagar">Apagar</button>':''}</div>`);recHint()}
+ <div class="mf">${F.done?'<button class="btn pri big" data-act="fSalvar">Confirmar</button><button class="btn big" data-act="fSalvarVenda">Confirmar e vender produto</button><button class="btn big" data-act="fechar">Voltar</button>':`<button class="btn pri big" data-act="fSalvar">Salvar</button><button class="btn big" data-act="fechar">Cancelar</button>${F.id?'<button class="btn big danger" data-act="fApagar">Apagar</button>':''}`}</div>`);recHint()}
 function fSave(){
  const nome=F.nome.trim();if(!nome)return err('Escreva o nome da cliente.');
  F.itens=F.itens.filter(i=>String(i.nome).trim());if(!F.itens.length)return err('Escolha pelo menos um serviço.');
  if(!F.data||!F.hora)return err('Coloque o dia e a hora.');
  if(F.pay==='parte'&&!(num(F.val)>0))return err('Coloque quanto ela pagou.');
- if(F.status!=='faltou'&&!F.force){const c=conflitos(F);if(c.length){const b=$('#fConf');b.innerHTML=`<div class="confl"><b>Esse horário está ocupado.</b> Das ${F.hora} às ${fromM(hm(F.hora)+(+F.dur||60))} você já tem ${c.map(a=>`<b>${esc(nomeOf(a))}</b> (${a.hora} às ${endOf(a)})`).join(', ')}.<div class="chips" style="margin-top:10px"><button class="btn sm" data-act="fHoraFoco">Mudar a hora</button><button class="btn sm pri" data-act="fForce">Marcar mesmo assim</button></div></div>`;b.scrollIntoView({block:'center'});return}}
+ if(F.status!=='faltou'&&!F.force&&!F.done){const c=conflitos(F);if(c.length){const b=$('#fConf');b.innerHTML=`<div class="confl"><b>Esse horário está ocupado.</b> Das ${F.hora} às ${fromM(hm(F.hora)+(+F.dur||60))} você já tem ${c.map(a=>`<b>${esc(nomeOf(a))}</b> (${a.hora} às ${endOf(a)})`).join(', ')}.<div class="chips" style="margin-top:10px"><button class="btn sm" data-act="fHoraFoco">Mudar a hora</button><button class="btn sm pri" data-act="fForce">Marcar mesmo assim</button></div></div>`;b.scrollIntoView({block:'center'});return}}
  keep();const c=findCli(nome,F.tel,F.clienteId),old=F.id&&S.atend.find(x=>x.id===F.id);
  const rec={id:F.id||uid(),tipo:'atend',clienteId:c.id,nome:c.nome,data:F.data,hora:F.hora,dur:+F.dur||60,itens:F.itens.map(i=>({nome:String(i.nome).trim(),preco:num(i.preco),qtd:Math.max(1,parseInt(i.qtd)||1),...(i.prodId?{prodId:i.prodId}:{})})),pag:F.pag.slice(),status:F.status,obs:(F.obs||'').trim(),...(F.avisada?{avisada:true}:{}),...(F.conf?{conf:true}:{})};
  if(old&&(old.data!==rec.data||old.hora!==rec.hora)){delete rec.avisada;delete rec.conf}
  if(rec.status!=='faltou'&&F.pay!=='nada'){const v=F.pay==='tudo'?resta(rec):Math.min(num(F.val),resta(rec));if(v>0)rec.pag.push({data:payDate(rec.data),valor:v,forma:F.forma})}
+ const aj=ajustaPag(rec),done=F.done;
  applyStock(old,rec);if(old)Object.assign(old,rec);else S.atend.push(rec);
- dia=rec.data;closeM();save();toast(old?'Alterações salvas':'Horário marcado: '+sd(rec.data)+' das '+rec.hora+' às '+endOf(rec),true)}
+ dia=rec.data;closeM();save();toast((done?(rec.status==='feito'&&resta(rec)>0?'Anotado em “Quem deve”':'Pronto! Atendimento concluído'):old?'Alterações salvas':'Horário marcado: '+sd(rec.data)+' das '+rec.hora+' às '+endOf(rec))+(aj>0?'. Pagamento ajustado em '+R(aj)+' a menos':''),true)}
 
 function openVenda(id,pre={}){
  const a=id&&S.atend.find(x=>x.id===id);
@@ -696,9 +712,17 @@ function vSave(){
  keep();const c=nome?findCli(nome,F.tel,F.clienteId):null,old=F.id&&S.atend.find(x=>x.id===F.id);
  const rec={id:F.id||uid(),tipo:'venda',clienteId:c?c.id:null,nome:c?c.nome:'',data:F.data||today(),hora:F.hora||nowHM(),dur:0,itens:F.itens.map(i=>({nome:String(i.nome).trim(),preco:num(i.preco),qtd:Math.max(1,parseInt(i.qtd)||1),custo:i.prodId?custoOf(i):num(i.custo||0),...(i.prodId?{prodId:i.prodId}:{})})),pag:F.pag.slice(),status:'feito',obs:(F.obs||'').trim()};
  if(v>0)rec.pag.push({data:payDate(rec.data),valor:r2(v),forma:F.forma});
+ ajustaPag(rec);
  applyStock(old,rec);if(old)Object.assign(old,rec);else S.atend.push(rec);
  closeM();save();toast(old?'Venda alterada':'Venda registrada'+(resta(rec)>0?'. Ficou devendo '+R(resta(rec)):''),true)}
 
+function openEntrou(per){const ps=[];S.atend.forEach(a=>(a.pag||[]).forEach(p=>{if(p.data&&p.data.startsWith(per))ps.push({a,p})}));
+ ps.sort((x,y)=>(y.p.data+(y.a.hora||'')).localeCompare(x.p.data+(x.a.hora||'')));const T=r2(ps.reduce((s,x)=>s+num(x.p.valor),0)),dd=per.length>7,byF={};ps.forEach(x=>{byF[x.p.forma]=r2((byF[x.p.forma]||0)+num(x.p.valor))});
+ const t=dd?'Recebido em '+sd(per):'Entrou em '+mLabel(per);
+ openM(`${mh(t)}<p class="note" style="margin:0 0 6px">Toque num item para ver ou corrigir.</p>
+ ${ps.map(({a,p})=>`<button class="ent" data-act="editar" data-id="${a.id}"><span><b>${esc(nomeOf(a))}</b> ${tag(a)}<br><small>${dd?'':sd(p.data)+' · '}${esc(itensTxt(a))} · ${esc(p.forma)}${num(p.valor)>tot(a)+0.009?' · <span class="vfalta">pago a mais que o total</span>':''}</small></span><b class="money">${R(p.valor)}</b></button>`).join('')||'<p class="note">Nenhum pagamento.</p>'}
+ <div class="ftot"><span>Total</span><b>${R(T)}</b></div>${Object.keys(byF).length>1?`<p class="note">${Object.entries(byF).map(([k,v])=>esc(k)+': '+R(v)).join(' · ')}</p>`:''}
+ <div class="mf"><button class="btn big" data-act="fechar">Fechar</button></div>`)}
 function openDone(id){F={done:id,pay:'tudo',val:'',forma:'Pix'};drawDone()}
 function drawDone(){const a=S.atend.find(x=>x.id===F.done),rs=resta(a);
  openM(`${mh('Atendimento feito')}<p><b>${esc(nomeOf(a))}</b> · ${esc(itensTxt(a))}</p><div class="ftot"><span>${pago(a)>0?'Falta pagar':'Valor'}</span><b>${R(rs)}</b></div>
@@ -928,7 +952,9 @@ const A={
  venda(){openVenda(null)},
  vendaPara(e){const id=e.dataset.id;closeM();openVenda(null,{clienteId:id})},
  editar(e){openRec(e.dataset.id)},
- concluir(e){openDone(e.dataset.id)},
+ concluir(e){openRec(e.dataset.id);if(!F||!F.id)return;F.status='feito';F.done=1;F.pay=resta(F)>0?'tudo':'nada';drawRec()},
+ fSalvarVenda(){const id=F.id;fSave();if($('#ov').hidden){const a=S.atend.find(x=>x.id===id);if(a&&a.clienteId)openVenda(null,{clienteId:a.clienteId})}},
+ verEntrou(e){openEntrou(e.dataset.d)},
  receber(e){openPay([e.dataset.id])},
  receberCli(e){const id=e.dataset.id;closeM();openPay(S.atend.filter(a=>(a.clienteId===id||'x'+a.id===id)&&deve(a)).map(a=>a.id),'Receber da cliente')},
  avisou(e){const a=S.atend.find(x=>x.id===e.dataset.id);if(a&&!a.avisada){a.avisada=true;setTimeout(save,300)}},
