@@ -856,11 +856,23 @@ const DIAN=['domingo','segunda','terca','quarta','quinta','sexta','sabado'];
 function numPal(t){const w=t.split(' '),o=[];for(let i=0;i<w.length;i++){if(w[i]in NUMW){let v=NUMW[w[i]],l=v;while(w[i+1]==='e'&&w[i+2]in NUMW){const n=NUMW[w[i+2]];if((l>=100&&n<100)||(l>=20&&l<100&&l%10===0&&n<10)){v+=n;l=n;i+=2}else break}o.push(String(v))}else o.push(w[i])}return o.join(' ')}
 function durServ(n){n=semAc(n);return/gel/.test(n)||n==='pe e mao'?90:/sobrancelha|esmaltacao$/.test(n)?(/henna/.test(n)?45:30):60}
 /* Entende a frase falada. ctx: {hoje,servicos,produtos,clientes}. Serve também para a Alexa. */
-function entenderFala(txt,ctx){
+function levD(a,b){const m=a.length,n=b.length;let v=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){let pr=v[0];v[0]=i;for(let j=1;j<=n;j++){const t=v[j];v[j]=Math.min(v[j]+1,v[j-1]+1,pr+(a[i-1]===b[j-1]?0:1));pr=t}}return v[n]}
+/* Conserta palavras de serviço/produto que o reconhecimento de voz ouviu torto ("es notação" → "esmaltação"). */
+function corrigeFala(txt,ctx){const voc=new Map();[...ctx.servicos,...ctx.produtos].forEach(c=>String(c.nome).split(/\s+/).forEach(w=>{const k=semAc(w).replace(/[^a-z]/g,'');if(k.length>=5&&!STOPW.has(k))voc.set(k,w.toLowerCase())}));
+ const nomes=new Set(ctx.clientes.flatMap(c=>semAc(c.nome).split(/[^a-z]+/)));
+ const ow=String(txt).split(/\s+/).filter(Boolean),out=[];
+ for(let i=0;i<ow.length;){let fix=null;
+  for(let n=3;n>=1&&!fix;n--){if(i+n>ow.length)continue;const ws=ow.slice(i,i+n).map(w=>semAc(w).replace(/[^a-z]/g,''));if(ws.some(w=>!w)||(n>1&&ws.some(w=>STOPW.has(w)&&w.length>2)))continue;
+   const j=ws.join('');if(j.length<5||voc.has(j)&&n===1)continue;if(n===1&&nomes.has(j))continue;
+   for(const[k,w]of voc){if(k[0]!==j[0])continue;const d=levD(j,k);if(d<=Math.floor(k.length*.3)&&(!fix||d<fix.d))fix={d,w,n}}}
+  if(fix){out.push(fix.w);i+=fix.n}else out.push(ow[i++])}
+ return out.join(' ')}
+function entenderFala(txt0,ctx){
+ const txt=corrigeFala(txt0,ctx);
  let t=semAc(txt).replace(/(\d)[,.](\d)/g,'$1#$2').replace(/[^a-z0-9:#$ ]/g,' ').replace(/#/g,'.').replace(/\s+/g,' ').trim();
  t=' '+numPal(t).replace(/\bmeio dia\b/g,'12 horas').replace(/\bmeia noite\b/g,'0 horas')+' ';
  const tira=re=>{const m=t.match(re);if(m)t=t.replace(m[0],' | ');return m};
- const r={texto:txt,data:'',hora:'',valor:null,itens:[],nome:'',cands:[],clienteId:''};
+ const r={texto:txt0,data:'',hora:'',valor:null,itens:[],nome:'',cands:[],clienteId:''};
  // valor
  let m=tira(/r\$\s*(\d+(?:\.\d+)?)/)||tira(/\b(\d+(?:\.\d+)?)\s*(?:reais|real|conto|pila)\b(?:\s*e\s*(\d{1,2})\s*centavos?)?/)||tira(/\b(?:valor|por|total|preco)\s*(?:de\s*)?(\d+(?:\.\d+)?)\b/);
  if(m)r.valor=+m[1]+(m[2]?+m[2]/100:0);
@@ -871,7 +883,7 @@ function entenderFala(txt,ctx){
  if(!r.data&&(m=tira(/\bdia\s+(\d{1,2})\b/))){let d=h0.slice(0,8)+pad(+m[1]);if(d<h0)d=addM(h0.slice(0,7),1)+'-'+pad(+m[1]);r.data=d}
  if(!r.data&&(m=tira(/\b(?:na |no |nesta |neste |essa |esse |proxima |proximo )?(segunda|terca|quarta|quinta|sexta|sabado|domingo)(?:\s*feira)?\b/))){const w=DIAN.indexOf(m[1]);let n=(w-pd(h0).getDay()+7)%7||7;r.data=addD(h0,n)}
  // hora
- m=tira(/\b(\d{1,2}):(\d{2})\b/)||tira(/\b(\d{1,2})\s*(?:h|hs|horas?)\s*(?:e\s*)?(\d{1,2}|meia)?\b(?:\s*minutos?)?/)||tira(/\b(?:as|a|pras|para as)\s+(\d{1,2})(?:\s+e\s+(\d{1,2}|meia))?\b/);
+ m=tira(/\b(\d{1,2}):(\d{2})\b/)||tira(/\b(\d{1,2})\s*(?:h|hs|horas?)\s*(?:e\s*)?(\d{1,2}|meia)?\b(?:\s*minutos?)?/)||tira(/\b(?:as|a|pras|para as)\s+(\d{1,2})(?:\s+e\s+(\d{1,2}|meia))?\b/)||tira(/\b(\d{1,2})\s+e\s+(\d{2}|meia)\b/);
  if(m){let h=+m[1],mi=m[2]==='meia'?30:+(m[2]||0);const p=tira(/\b(?:da|de)\s+(manha|tarde|noite)\b/);if(p&&p[1]!=='manha'&&h<12)h+=12;else if(!p&&h>=1&&h<=7)h+=12;if(h<24&&mi<60)r.hora=pad(h)+':'+pad(mi)}
  // nome (do começo da frase original)
  const lista=[...ctx.servicos.map(s=>({...s,tipo:'s'})),...ctx.produtos.map(p=>({...p,tipo:'p'}))].map(c=>({...c,st:semAc(c.nome).split(/\s+/).filter(w=>w&&!STOPW.has(w)).map(stem)}));
@@ -1034,13 +1046,14 @@ async function pull(){
  applyRows(r.data||[]);
  if(!inflight&&!dirty.size)setSync(failed?'Sem internet: guardado neste aparelho, envio quando voltar':'Tudo salvo',failed)}
 let alxBusy=false;
+const hm2=d=>pad(d.getHours())+':'+pad(d.getMinutes());
 async function pedidosAlexa(){
  if(mode!=='cloud'||alxBusy)return;alxBusy=true;
  try{const{data,error}=await sb.from('alexa_pedidos').select('id,texto,criado_em').eq('feito',false).order('criado_em');if(error||!data)return;
   for(const p of data){const{data:ok}=await sb.from('alexa_pedidos').update({feito:true}).eq('id',p.id).eq('feito',false).select('id');if(!ok||!ok.length)continue;
    const hj=ymd(new Date(p.criado_em)),r=entenderFala(p.texto,{hoje:hj,servicos:S.servicos,produtos:S.estoque.filter(x=>x.tipo==='revenda'),clientes:S.clientes});
    if(r.nome&&r.hora&&r.itens.length&&!(r.cands.length>1&&!r.clienteId)){
-    const c=findCli(r.nome,'',r.clienteId),rec={id:uid(),tipo:'atend',clienteId:c.id,nome:c.nome,data:r.data||hj,hora:r.hora,dur:r.dur,itens:r.itens.map(i=>({nome:i.nome,preco:num(i.preco),qtd:i.qtd||1,...(i.prodId?{prodId:i.prodId}:{})})),pag:[],status:'agendado',obs:'Marcado pela Alexa'};
+    const c=findCli(r.nome,'',r.clienteId),rec={id:uid(),tipo:'atend',clienteId:c.id,nome:c.nome,data:r.data||(r.hora<=hm2(new Date(p.criado_em))?addD(hj,1):hj),hora:r.hora,dur:r.dur,itens:r.itens.map(i=>({nome:i.nome,preco:num(i.preco),qtd:i.qtd||1,...(i.prodId?{prodId:i.prodId}:{})})),pag:[],status:'agendado',obs:'Marcado pela Alexa'};
     applyStock(null,rec);S.atend.push(rec);toast('Alexa marcou: '+c.nome+', '+sd(rec.data)+' às '+rec.hora)}
    else{S.cfg.alexa=[...(S.cfg.alexa||[]),{id:p.id,texto:p.texto,hoje:hj}];toast('A Alexa anotou um horário para você conferir')}
    save();render()}}
