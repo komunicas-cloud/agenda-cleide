@@ -485,7 +485,9 @@ function miniCal(){
 function lembretes(){
  const am=addD(today(),1),conf=S.atend.filter(a=>!isV(a)&&a.data===am&&a.status==='agendado').sort((a,b)=>a.hora.localeCompare(b.hora));
  const an=S.clientes.map(proxAniv).filter(x=>x&&x.dias<=7).sort((a,b)=>a.dias-b.dias);
+ const ax=S.cfg.alexa||[];
  return`<div class="panel lemb"><h3>Lembretes</h3>
+ ${ax.length?`<div class="lsub">A Alexa anotou, falta conferir</div>${ax.map(p=>`<div class="lrow"><span>“${esc(p.texto)}”</span><span class="lact"><button class="btn sm pri" data-act="vAlexa" data-id="${esc(p.id)}">Conferir</button><button class="btn sm" data-act="vAlexaDel" data-id="${esc(p.id)}">Descartar</button></span></div>`).join('')}`:''}
  <div class="lsub">Confirmar as clientes de amanhã</div>
  ${conf.map(a=>{const c=cliOf(a)||{},u=wa(c.tel,msgConf(a));const st=a.conf?'<span class="pill p-ok">Confirmada</span>':a.avisada?`<span class="pill p-sky">Mensagem enviada</span><button class="btn sm" data-act="confirmou" data-id="${a.id}">Ela confirmou</button>`:(u?waBtn(u,'Mandar lembrete','pri','avisou',a.id):'<span class="note" style="margin:0">Sem telefone</span>');return`<div class="lrow"><span><b class="money">${esc(a.hora)}</b> ${esc(nomeOf(a))}</span><span class="lact">${st}</span></div>`}).join('')||'<p class="note" style="margin:2px 0 0">Ninguém marcado para amanhã.</p>'}
  <div class="lsub">Aniversários desta semana</div>
@@ -892,9 +894,9 @@ function vOuvir(){const SR=window.SpeechRecognition||window.webkitSpeechRecognit
  vRec.onend=()=>{vRec=null;if(b)b.classList.remove('on');if(st&&st.textContent==='Ouvindo… pode falar')st.textContent='Toque no microfone e fale';if(F&&F.voz&&F.txt.trim()&&$('#vMic'))vEntender()};
  try{vRec.start();b.classList.add('on');st.textContent='Ouvindo… pode falar'}catch(e){vRec=null}}
 function vEntender(){if(vRec){try{vRec.stop()}catch(e){}}const txt=(F.txt||'').trim();if(!txt)return err('Fale ou escreva os dados do horário.');
- const r=entenderFala(txt,{hoje:today(),servicos:S.servicos,produtos:S.estoque.filter(p=>p.tipo==='revenda'),clientes:S.clientes});
+ const ap=F.apId,hj=F.hoje||today();const r=entenderFala(txt,{hoje:hj,servicos:S.servicos,produtos:S.estoque.filter(p=>p.tipo==='revenda'),clientes:S.clientes});
  const c=r.clienteId&&S.clientes.find(x=>x.id===r.clienteId);
- F={id:null,clienteId:r.clienteId,nome:r.nome,tel:c?c.tel||'':'',data:r.data||dia,hora:r.hora,dur:r.dur,itens:r.itens,pag:[],status:'agendado',obs:'',pay:'nada',val:'',forma:'Pix',vz:r};drawConf()}
+ F={id:null,apId:ap,clienteId:r.clienteId,nome:r.nome,tel:c?c.tel||'':'',data:r.data||(ap?hj:dia),hora:r.hora,dur:r.dur,itens:r.itens,pag:[],status:'agendado',obs:'',pay:'nada',val:'',forma:'Pix',vz:r};drawConf()}
 function drawConf(){const r=F.vz,T=tot(F),c=F.clienteId&&S.clientes.find(x=>x.id===F.clienteId),d=pd(F.data),cf=F.hora?conflitos(F):[];
  const cli=r.cands.length>1&&!F.clienteId?`<div class="chips">${r.cands.map(id=>{const x=S.clientes.find(y=>y.id===id);return`<button class="chip" data-act="vCli" data-id="${id}">${esc(x.nome)}</button>`}).join('')}<button class="chip" data-act="vCli" data-id="">Outra (cliente nova)</button></div><p class="note">Achei mais de uma ${esc(r.nome)}. Qual é?</p>`:F.nome?`<b>${esc(F.nome)}</b> <span class="tag">${c?'Já é cliente':'Cliente nova'}</span>`:'<span class="vfalta">Não entendi o nome</span>';
  openM(`${mh('Confere se está certo')}
@@ -937,7 +939,7 @@ const A={
  fSt(e){F.status=e.dataset.v;drawRec()},
  fPay(e){F.pay=e.dataset.v;F.venda?drawVenda():drawRec()},
  fForma(e){F.forma=e.dataset.v;F.venda?drawVenda():drawRec()},
- fSalvar:fSave,vSalvar:vSave,
+ fSalvar(){const ap=F.apId;fSave();if(ap&&$('#ov').hidden){S.cfg.alexa=(S.cfg.alexa||[]).filter(p=>p.id!==ap);save()}},vSalvar:vSave,
  fForce(){F.force=1;fSave()},
  fHoraFoco(){if(!$('#fHora'))drawRec();$('#fConf').innerHTML='';const h=$('#fHora');h.scrollIntoView({block:'center'});h.focus()},
  fApagar(){const id=F.id,v=F.venda;ask(v?'Apagar esta venda? Os produtos voltam para o estoque.':'Apagar este horário? Os pagamentos dele também somem.','Sim, apagar',()=>{keep();const a=S.atend.find(x=>x.id===id);applyStock(a,null);S.atend=S.atend.filter(x=>x!==a);closeM();save();toast(v?'Venda apagada':'Horário apagado',true)})},
@@ -989,7 +991,9 @@ document.addEventListener('change',e=>{const t=e.target;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#tut').hidden)tutGo(99);else if(!$('#ov').hidden)closeM()}});
 $('#tundo').addEventListener('click',()=>{if(undoSnap){S=undoSnap;undoSnap=null;save();toast('Desfeito')}});
 
-A.falar=openFalar;A.vOuvir=vOuvir;A.vEntender=vEntender;A.vMarcar=()=>fSave();A.vCorrigir=()=>{if(!F.hora)F.hora='09:00';drawRec()};A.vDeNovo=()=>{F={voz:1,txt:''};drawFalar();vOuvir()};
+A.falar=openFalar;A.vOuvir=vOuvir;A.vEntender=vEntender;A.vMarcar=()=>{const ap=F.apId;fSave();if(ap&&$('#ov').hidden){S.cfg.alexa=(S.cfg.alexa||[]).filter(p=>p.id!==ap);save()}};
+A.vAlexa=e=>{const p=(S.cfg.alexa||[]).find(x=>x.id===e.dataset.id);if(!p)return;F={voz:1,txt:p.texto,apId:p.id,hoje:p.hoje};vEntender()};
+A.vAlexaDel=e=>ask('Descartar este pedido da Alexa?','Sim, descartar',()=>{S.cfg.alexa=(S.cfg.alexa||[]).filter(p=>p.id!==e.dataset.id);closeM();save();render()});A.vCorrigir=()=>{if(!F.hora)F.hora='09:00';drawRec()};A.vDeNovo=()=>{F={voz:1,txt:''};drawFalar();vOuvir()};
 A.vCli=e=>{const c=e.dataset.id&&S.clientes.find(x=>x.id===e.dataset.id);if(c){F.clienteId=c.id;F.nome=c.nome;F.tel=c.tel||''}else{F.vz.cands=[]}drawConf()};
 A.sair=()=>ask('Sair da agenda neste aparelho? Para voltar, é só entrar de novo com o e-mail e a senha.','Sim, sair',async()=>{closeM();try{await sb.auth.signOut()}catch(e){}try{localStorage.removeItem(LS)}catch(e){}location.reload()});
 
@@ -1000,14 +1004,27 @@ async function pull(){
  if(r.error)throw r.error;
  applyRows(r.data||[]);
  if(!inflight&&!dirty.size)setSync(failed?'Sem internet: guardado neste aparelho, envio quando voltar':'Tudo salvo',failed)}
+let alxBusy=false;
+async function pedidosAlexa(){
+ if(mode!=='cloud'||alxBusy)return;alxBusy=true;
+ try{const{data,error}=await sb.from('alexa_pedidos').select('id,texto,criado_em').eq('feito',false).order('criado_em');if(error||!data)return;
+  for(const p of data){const{data:ok}=await sb.from('alexa_pedidos').update({feito:true}).eq('id',p.id).eq('feito',false).select('id');if(!ok||!ok.length)continue;
+   const hj=ymd(new Date(p.criado_em)),r=entenderFala(p.texto,{hoje:hj,servicos:S.servicos,produtos:S.estoque.filter(x=>x.tipo==='revenda'),clientes:S.clientes});
+   if(r.nome&&r.hora&&r.itens.length&&!(r.cands.length>1&&!r.clienteId)){
+    const c=findCli(r.nome,'',r.clienteId),rec={id:uid(),tipo:'atend',clienteId:c.id,nome:c.nome,data:r.data||hj,hora:r.hora,dur:r.dur,itens:r.itens.map(i=>({nome:i.nome,preco:num(i.preco),qtd:i.qtd||1,...(i.prodId?{prodId:i.prodId}:{})})),pag:[],status:'agendado',obs:'Marcado pela Alexa'};
+    applyStock(null,rec);S.atend.push(rec);toast('Alexa marcou: '+c.nome+', '+sd(rec.data)+' às '+rec.hora)}
+   else{S.cfg.alexa=[...(S.cfg.alexa||[]),{id:p.id,texto:p.texto,hoje:hj}];toast('A Alexa anotou um horário para você conferir')}
+   save();render()}}
+ catch(e){console.warn(e)}finally{alxBusy=false}}
 async function startCloud(){
  if(mode==='cloud')return;
  mode='cloud';setSync('Conectando…');render();
  try{await pull()}catch(e){console.warn(e);loaded=true;setSync('Sem internet agora. Usando o que está neste aparelho',true);render()}
- chan=sb.channel('agenda').on('postgres_changes',{event:'*',schema:'public',table:'agenda_docs'},()=>{clearTimeout(pullTo);pullTo=setTimeout(()=>pull().catch(console.warn),400)}).subscribe();
+ chan=sb.channel('agenda').on('postgres_changes',{event:'*',schema:'public',table:'agenda_docs'},()=>{clearTimeout(pullTo);pullTo=setTimeout(()=>pull().catch(console.warn),400)}).on('postgres_changes',{event:'INSERT',schema:'public',table:'alexa_pedidos'},()=>setTimeout(pedidosAlexa,800)).subscribe();
+ pedidosAlexa();
  if(failed)save()}
 addEventListener('online',()=>{if(mode==='cloud'){failed=false;save();pull().catch(console.warn)}});
-document.addEventListener('visibilitychange',()=>{if(mode==='cloud'&&!document.hidden)pull().catch(console.warn)});
+document.addEventListener('visibilitychange',()=>{if(mode==='cloud'&&!document.hidden)pull().then(pedidosAlexa).catch(console.warn)});
 document.addEventListener('submit',async e=>{
  if(e.target.id!=='flogin')return;e.preventDefault();
  const em=$('#lEmail').value.trim(),pw=$('#lSenha').value,er=$('#lErr'),b=$('#lBtn');
