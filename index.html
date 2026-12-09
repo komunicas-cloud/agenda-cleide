@@ -226,6 +226,18 @@ label.f small{font-weight:400;color:var(--soft)}
 .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#1f1f1f;color:#fff;border-radius:999px;padding:8px 8px 8px 18px;display:flex;gap:12px;align-items:center;z-index:60;font-size:14px;max-width:calc(100% - 24px);box-shadow:0 12px 30px rgba(20,10,15,.25)}
 .toast[hidden]{display:none}
 .toast button{background:var(--accent);border:0;color:#1f1a1c;border-radius:999px;min-height:36px;padding:4px 14px;font-weight:500;cursor:pointer}
+.vbtn{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.vbox{text-align:center;padding:10px 0 4px}
+.vmic{width:96px;height:96px;border-radius:50%;border:0;background:var(--pri);color:var(--onpri);cursor:pointer;display:inline-grid;place-items:center;box-shadow:0 10px 26px color-mix(in srgb,var(--pri) 40%,transparent)}
+.vmic.on{animation:vpulse 1.2s ease-in-out infinite}
+@keyframes vpulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--pri) 45%,transparent)}50%{box-shadow:0 0 0 18px color-mix(in srgb,var(--pri) 0%,transparent)}}
+.vst{font-size:17px;margin:12px 0 4px;font-weight:500}
+.vconf{display:grid;grid-template-columns:5.6em minmax(0,1fr);gap:10px 14px;align-items:baseline;margin-top:8px;font-size:15px}
+.vconf>span{color:var(--soft);font-size:13px}
+.vit{display:flex;justify-content:space-between;gap:10px;margin-bottom:4px}
+.vit>span:first-child{flex:1;min-width:0}
+.vit .money{white-space:nowrap}
+.vfalta{color:var(--due);font-weight:500}
 .err{color:var(--due);font-weight:500;margin-top:8px;font-size:14px}
 footer{padding-block:0 26px}
 footer .fp{display:inline-block;padding:6px 14px;border-radius:999px;font-size:12.5px;color:var(--onsoft)}
@@ -491,7 +503,7 @@ function vAgenda(){
  return`<div class="agrid">
   <div class="glass hero"><h2>${isHoje?'Agenda de hoje':'Agenda'}</h2>
    <div class="hrow"><div class="hfig"><small>Clientes no dia</small><b>${ok.length}</b></div><div class="hfig"><small>Recebido no dia</small><b>${R(rec)}</b></div></div>
-   <div class="hbtn"><button class="btn pri big" data-act="novo"><span class="plus">+</span> Marcar horário</button><button class="btn big" data-act="venda"><span class="plus">+</span> Vender produto</button></div></div>
+   <div class="hbtn"><button class="btn pri big" data-act="novo"><span class="plus">+</span> Marcar horário</button><button class="btn big vbtn" data-act="falar"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg> Marcar falando</button><button class="btn big" data-act="venda"><span class="plus">+</span> Vender produto</button></div></div>
   ${miniCal()}
   <section class="card sheet">
    <div class="datep"><span class="dm">${d.getDate()} ${MESES[d.getMonth()].slice(0,3)}</span><span class="yy">${d.getFullYear()}</span>
@@ -805,6 +817,99 @@ function exemplo(){
  const gs=[];[-2,-1,0].forEach(o=>{const m=addM(t.slice(0,7),o);[['05','Aluguel da sala',400,'Aluguel'],['10','Conta de luz',90+o*-6,'Luz, água e internet'],['14','Compra: Creme para mãos (6 un.)',72,'Compra de produtos'],['18','Algodão, luvas e toalhinhas',58,'Material de trabalho'],['24','Ônibus do mês',88,'Transporte']].forEach(([dd,desc,valor,cat])=>{const data=m+'-'+dd;if(data<=t)gs.push({id:uid(),data,desc,valor,cat})})});
  S={clientes:cl,atend:at,estoque:es,gastos:gs,servicos:sv,cfg:{...S.cfg,started:true,demo:true}}}
 
+/* ---------- marcar falando ---------- */
+const semAc=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const NUMW={zero:0,um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,oito:8,nove:9,dez:10,onze:11,doze:12,treze:13,quatorze:14,catorze:14,quinze:15,dezesseis:16,dezessete:17,dezoito:18,dezenove:19,vinte:20,trinta:30,quarenta:40,cinquenta:50,sessenta:60,setenta:70,oitenta:80,noventa:90,cem:100,cento:100,duzentos:200,trezentos:300,quatrocentos:400,quinhentos:500};
+const STOPW=new Set(['de','da','do','das','dos','e','em','com','para','pra','a','o','as','os','no','na','um','uma']);
+const stem=w=>w.replace(/s$/,'').slice(0,5);
+const MESN=['janeiro','fevereiro','marco','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const DIAN=['domingo','segunda','terca','quarta','quinta','sexta','sabado'];
+function numPal(t){const w=t.split(' '),o=[];for(let i=0;i<w.length;i++){if(w[i]in NUMW){let v=NUMW[w[i]],l=v;while(w[i+1]==='e'&&w[i+2]in NUMW){const n=NUMW[w[i+2]];if((l>=100&&n<100)||(l>=20&&l<100&&l%10===0&&n<10)){v+=n;l=n;i+=2}else break}o.push(String(v))}else o.push(w[i])}return o.join(' ')}
+function durServ(n){n=semAc(n);return/gel/.test(n)||n==='pe e mao'?90:/sobrancelha|esmaltacao$/.test(n)?(/henna/.test(n)?45:30):60}
+/* Entende a frase falada. ctx: {hoje,servicos,produtos,clientes}. Serve também para a Alexa. */
+function entenderFala(txt,ctx){
+ let t=semAc(txt).replace(/(\d)[,.](\d)/g,'$1#$2').replace(/[^a-z0-9:#$ ]/g,' ').replace(/#/g,'.').replace(/\s+/g,' ').trim();
+ t=' '+numPal(t).replace(/\bmeio dia\b/g,'12 horas').replace(/\bmeia noite\b/g,'0 horas')+' ';
+ const tira=re=>{const m=t.match(re);if(m)t=t.replace(m[0],' | ');return m};
+ const r={texto:txt,data:'',hora:'',valor:null,itens:[],nome:'',cands:[],clienteId:''};
+ // valor
+ let m=tira(/r\$\s*(\d+(?:\.\d+)?)/)||tira(/\b(\d+(?:\.\d+)?)\s*(?:reais|real|conto|pila)\b(?:\s*e\s*(\d{1,2})\s*centavos?)?/)||tira(/\b(?:valor|por|total|preco)\s*(?:de\s*)?(\d+(?:\.\d+)?)\b/);
+ if(m)r.valor=+m[1]+(m[2]?+m[2]/100:0);
+ // dia
+ const h0=ctx.hoje;
+ if(tira(/\bdepois de amanha\b/))r.data=addD(h0,2);else if(tira(/\bamanha\b/))r.data=addD(h0,1);else if(tira(/\bhoje\b/))r.data=h0;
+ if(!r.data&&(m=tira(/\b(?:dia\s+)?(\d{1,2})\s*(?:\/|de\s+)(\d{1,2}|janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\b/))){const mm=isNaN(+m[2])?MESN.indexOf(m[2])+1:+m[2];let y=+h0.slice(0,4),d=y+'-'+pad(mm)+'-'+pad(+m[1]);if(d<h0)d=(y+1)+d.slice(4);r.data=d}
+ if(!r.data&&(m=tira(/\bdia\s+(\d{1,2})\b/))){let d=h0.slice(0,8)+pad(+m[1]);if(d<h0)d=addM(h0.slice(0,7),1)+'-'+pad(+m[1]);r.data=d}
+ if(!r.data&&(m=tira(/\b(?:na |no |nesta |neste |essa |esse |proxima |proximo )?(segunda|terca|quarta|quinta|sexta|sabado|domingo)(?:\s*feira)?\b/))){const w=DIAN.indexOf(m[1]);let n=(w-pd(h0).getDay()+7)%7||7;r.data=addD(h0,n)}
+ // hora
+ m=tira(/\b(\d{1,2}):(\d{2})\b/)||tira(/\b(\d{1,2})\s*(?:h|hs|horas?)\s*(?:e\s*)?(\d{1,2}|meia)?\b(?:\s*minutos?)?/)||tira(/\b(?:as|a|pras|para as)\s+(\d{1,2})(?:\s+e\s+(\d{1,2}|meia))?\b/);
+ if(m){let h=+m[1],mi=m[2]==='meia'?30:+(m[2]||0);const p=tira(/\b(?:da|de)\s+(manha|tarde|noite)\b/);if(p&&p[1]!=='manha'&&h<12)h+=12;else if(!p&&h>=1&&h<=7)h+=12;if(h<24&&mi<60)r.hora=pad(h)+':'+pad(mi)}
+ // nome (do começo da frase original)
+ const lista=[...ctx.servicos.map(s=>({...s,tipo:'s'})),...ctx.produtos.map(p=>({...p,tipo:'p'}))].map(c=>({...c,st:semAc(c.nome).split(/\s+/).filter(w=>w&&!STOPW.has(w)).map(stem)}));
+ const stAll=new Set(lista.flatMap(c=>c.st));
+ const CMD=/^(alexa|adicionar|adiciona|adicione|marcar|marca|marque|agendar|agenda|agende|anotar|anota|anote|coloca|coloque|colocar|por|poe|na|no|a|o|para|pra|cliente|horario|atendimento|agenda,?)$/;
+ const ow=String(txt).replace(/[,.;!?]/g,' ').split(/\s+/).filter(Boolean);let i=0;while(i<ow.length&&CMD.test(semAc(ow[i])))i++;
+ const nm=[];const PARA=/^(hoje|amanha|depois|dia|as|às|a|vai|quer|fazer|faz|vem|com|e|na|no|para|pra|r\$|valor|que|numero|telefone)$/;
+ for(;i<ow.length&&nm.length<4;i++){const w=semAc(ow[i]);if(PARA.test(w)||/\d/.test(w)||DIAN.includes(w.split('-')[0])||stAll.has(stem(w))||w in NUMW)break;if(STOPW.has(w)){const nx=semAc(ow[i+1]||'');if(!nx||PARA.test(nx)||stAll.has(stem(nx))||STOPW.has(nx))break}nm.push(ow[i])}
+ while(nm.length&&STOPW.has(semAc(nm[nm.length-1])))nm.pop();
+ r.nome=nm.map(w=>w.charAt(0).toUpperCase()+w.slice(1)).join(' ');
+ const nn=semAc(r.nome);
+ if(nn){t=t.replace(new RegExp('\\b'+nn.replace(/[^a-z0-9 ]/g,'').replace(/\s+/,'\\s+')+'\\b'),' | ');
+  const ex=ctx.clientes.filter(c=>semAc(c.nome)===nn);const pw=nn.split(' ');
+  r.cands=(ex.length?ex:ctx.clientes.filter(c=>{const cw=semAc(c.nome).replace(/[()]/g,'').split(/\s+/);return pw.every(p=>cw.includes(p))})).map(c=>c.id);
+  if(r.cands.length===1){r.clienteId=r.cands[0];r.nome=ctx.clientes.find(c=>c.id===r.clienteId).nome}}
+ // serviços e produtos
+ const tk=t.split(' ').filter(Boolean),used=new Set(),ts=tk.map(w=>STOPW.has(w)||w==='|'?null:stem(w));
+ for(;;){let best=null;
+  for(const c of lista){if(!c.st.length)continue;const pos=[];for(const s of c.st){const k=ts.findIndex((x,j)=>x===s&&!used.has(j)&&!pos.includes(j));if(k>=0)pos.push(k)}
+   const sc=pos.length/c.st.length;if(pos.length&&sc>=.5&&(!best||sc>best.sc||(sc===best.sc&&pos.length>best.pos.length)))best={c,sc,pos}}
+  if(!best)break;best.pos.forEach(j=>used.add(j));const f=Math.min(...best.pos);let q=1;
+  for(let j=f-1;j>=Math.max(0,f-2);j--){if(/^\d{1,2}$/.test(tk[j])&&!used.has(j)){q=+tk[j];used.add(j);break}if(tk[j]==='|')break}
+  const it=best.c.tipo==='s'?{nome:best.c.nome,preco:+best.c.preco||0,qtd:1}:{nome:best.c.nome,preco:+best.c.preco||0,qtd:Math.max(1,q),prodId:best.c.id,custo:best.c.custo};
+  const ja=r.itens.find(x=>x.nome===it.nome);if(ja)ja.qtd+=it.qtd;else r.itens.push(it)}
+ r.itens.sort((a,b)=>!!a.prodId-!!b.prodId);
+ // valor falado
+ const sv=r.itens.filter(x=>!x.prodId),pr=r2(r.itens.filter(x=>x.prodId).reduce((s,x)=>s+x.preco*x.qtd,0));
+ if(r.valor!=null){if(!r.itens.length)r.itens.push({nome:'Atendimento',preco:r.valor,qtd:1});else if(sv.length===1&&r.valor-pr>0)sv[0].preco=r2(r.valor-pr)}
+ r.dur=Math.min(300,Math.max(30,sv.reduce((s,x)=>s+durServ(x.nome),0)||60));
+ return r}
+
+let vRec=null;
+function openFalar(){F={voz:1,txt:''};drawFalar()}
+function drawFalar(){openM(`${mh('Marcar falando')}
+ <div class="vbox"><button class="vmic" id="vMic" data-act="vOuvir" aria-label="Falar"><svg viewBox="0 0 24 24" width="38" height="38" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4M9 21h6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></button>
+ <p class="vst" id="vSt">Toque no microfone e fale</p>
+ <p class="note" style="margin:0">Exemplo: “Maria Lima, amanhã às 3 da tarde, pé e mão e um creme para mãos, 90 reais”</p></div>
+ <label class="f" for="vTxt">O que eu ouvi <small>(pode escrever ou corrigir aqui)</small></label><textarea class="in" id="vTxt" data-f="txt" placeholder="Ex.: Ana, sexta às 10, manicure completa">${esc(F.txt)}</textarea>
+ <p class="err" id="fErr" hidden></p>
+ <div class="mf"><button class="btn pri big" data-act="vEntender">Continuar</button><button class="btn big" data-act="fechar">Cancelar</button></div>`)}
+function vOuvir(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition,st=$('#vSt'),b=$('#vMic');
+ if(!SR){st.textContent='Este celular não deixa usar o microfone aqui. Toque na caixa abaixo e use o microfone do teclado.';$('#vTxt').focus();return}
+ if(vRec){vRec.stop();return}
+ const base=($('#vTxt').value.trim()+' ').trimStart();vRec=new SR();vRec.lang='pt-BR';vRec.interimResults=true;vRec.continuous=false;
+ vRec.onresult=e=>{let s='';for(const x of e.results)s+=x[0].transcript;F.txt=base+s;const ta=$('#vTxt');if(ta)ta.value=F.txt};
+ vRec.onerror=e=>{st.textContent=e.error==='not-allowed'||e.error==='service-not-allowed'?'O microfone está bloqueado. Libere o microfone para este site nas configurações do navegador.':e.error==='no-speech'?'Não ouvi nada. Toque e fale de novo.':'Não deu para ouvir. Tente de novo.'};
+ vRec.onend=()=>{vRec=null;if(b)b.classList.remove('on');if(st&&st.textContent==='Ouvindo… pode falar')st.textContent='Toque no microfone e fale';if(F&&F.voz&&F.txt.trim()&&$('#vMic'))vEntender()};
+ try{vRec.start();b.classList.add('on');st.textContent='Ouvindo… pode falar'}catch(e){vRec=null}}
+function vEntender(){if(vRec){try{vRec.stop()}catch(e){}}const txt=(F.txt||'').trim();if(!txt)return err('Fale ou escreva os dados do horário.');
+ const r=entenderFala(txt,{hoje:today(),servicos:S.servicos,produtos:S.estoque.filter(p=>p.tipo==='revenda'),clientes:S.clientes});
+ const c=r.clienteId&&S.clientes.find(x=>x.id===r.clienteId);
+ F={id:null,clienteId:r.clienteId,nome:r.nome,tel:c?c.tel||'':'',data:r.data||dia,hora:r.hora,dur:r.dur,itens:r.itens,pag:[],status:'agendado',obs:'',pay:'nada',val:'',forma:'Pix',vz:r};drawConf()}
+function drawConf(){const r=F.vz,T=tot(F),c=F.clienteId&&S.clientes.find(x=>x.id===F.clienteId),d=pd(F.data),cf=F.hora?conflitos(F):[];
+ const cli=r.cands.length>1&&!F.clienteId?`<div class="chips">${r.cands.map(id=>{const x=S.clientes.find(y=>y.id===id);return`<button class="chip" data-act="vCli" data-id="${id}">${esc(x.nome)}</button>`}).join('')}<button class="chip" data-act="vCli" data-id="">Outra (cliente nova)</button></div><p class="note">Achei mais de uma ${esc(r.nome)}. Qual é?</p>`:F.nome?`<b>${esc(F.nome)}</b> <span class="tag">${c?'Já é cliente':'Cliente nova'}</span>`:'<span class="vfalta">Não entendi o nome</span>';
+ openM(`${mh('Confere se está certo')}
+ <p class="note" style="margin:0 0 6px">Você falou: “${esc(r.texto)}”</p>
+ <div class="vconf">
+  <span>Cliente</span><div>${cli}</div>
+  <span>Dia</span><div><b>${cap(DIAS[d.getDay()])}, ${d.getDate()} de ${MESES[d.getMonth()]}</b>${r.data?'':' <small class="vfalta">(não falou o dia, pus o dia aberto na agenda)</small>'}</div>
+  <span>Hora</span><div>${F.hora?`<b>${F.hora} às ${fromM(hm(F.hora)+(+F.dur||60))}</b> <small>(${durTxt(F.dur)})</small>`:'<span class="vfalta">Não entendi a hora</span>'}</div>
+  <span>O que vai fazer</span><div>${F.itens.map(i=>`<div class="vit"><span>${(+i.qtd||1)>1?i.qtd+'× ':''}${esc(i.nome)} ${i.prodId?'<span class="tag">Produto</span>':''}</span><span class="money">${R(i.preco*(+i.qtd||1))}</span></div>`).join('')||'<span class="vfalta">Não entendi o serviço</span>'}</div>
+ </div>
+ <div class="ftot"><span>Total</span><b>${R(T)}</b></div>
+ ${cf.length?`<div class="confl" style="margin-top:10px"><b>Esse horário está ocupado.</b> Você já tem ${cf.map(a=>`<b>${esc(nomeOf(a))}</b> (${a.hora} às ${endOf(a)})`).join(', ')}.</div>`:''}
+ <div id="fConf"></div><p class="err" id="fErr" hidden></p>
+ <div class="mf"><button class="btn pri big" data-act="vMarcar"${F.nome&&F.hora&&F.itens.length&&!(r.cands.length>1&&!F.clienteId)?'':' disabled'}>Está certo, marcar</button><button class="btn big" data-act="vCorrigir">Corrigir</button><button class="btn big" data-act="vDeNovo">Falar de novo</button></div>`)}
+
 /* ---------- ações ---------- */
 const A={
  fechar:closeM,
@@ -834,7 +939,7 @@ const A={
  fForma(e){F.forma=e.dataset.v;F.venda?drawVenda():drawRec()},
  fSalvar:fSave,vSalvar:vSave,
  fForce(){F.force=1;fSave()},
- fHoraFoco(){$('#fConf').innerHTML='';const h=$('#fHora');h.scrollIntoView({block:'center'});h.focus()},
+ fHoraFoco(){if(!$('#fHora'))drawRec();$('#fConf').innerHTML='';const h=$('#fHora');h.scrollIntoView({block:'center'});h.focus()},
  fApagar(){const id=F.id,v=F.venda;ask(v?'Apagar esta venda? Os produtos voltam para o estoque.':'Apagar este horário? Os pagamentos dele também somem.','Sim, apagar',()=>{keep();const a=S.atend.find(x=>x.id===id);applyStock(a,null);S.atend=S.atend.filter(x=>x!==a);closeM();save();toast(v?'Venda apagada':'Horário apagado',true)})},
  dPay(e){F.pay=e.dataset.v;drawDone()},
  dForma(e){F.forma=e.dataset.v;drawDone()},
@@ -884,6 +989,8 @@ document.addEventListener('change',e=>{const t=e.target;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#tut').hidden)tutGo(99);else if(!$('#ov').hidden)closeM()}});
 $('#tundo').addEventListener('click',()=>{if(undoSnap){S=undoSnap;undoSnap=null;save();toast('Desfeito')}});
 
+A.falar=openFalar;A.vOuvir=vOuvir;A.vEntender=vEntender;A.vMarcar=()=>fSave();A.vCorrigir=()=>{if(!F.hora)F.hora='09:00';drawRec()};A.vDeNovo=()=>{F={voz:1,txt:''};drawFalar();vOuvir()};
+A.vCli=e=>{const c=e.dataset.id&&S.clientes.find(x=>x.id===e.dataset.id);if(c){F.clienteId=c.id;F.nome=c.nome;F.tel=c.tel||''}else{F.vz.cands=[]}drawConf()};
 A.sair=()=>ask('Sair da agenda neste aparelho? Para voltar, é só entrar de novo com o e-mail e a senha.','Sim, sair',async()=>{closeM();try{await sb.auth.signOut()}catch(e){}try{localStorage.removeItem(LS)}catch(e){}location.reload()});
 
 /* ---------- login e sincronização ---------- */
