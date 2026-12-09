@@ -503,7 +503,7 @@ function lembretes(){
  const an=S.clientes.map(proxAniv).filter(x=>x&&x.dias<=7).sort((a,b)=>a.dias-b.dias);
  const ax=S.cfg.alexa||[];
  return`<div class="panel lemb"><h3>Lembretes</h3>
- ${ax.length?`<div class="lsub">A Alexa anotou, falta conferir</div>${ax.map(p=>`<div class="lrow"><span>“${esc(p.texto)}”</span><span class="lact"><button class="btn sm pri" data-act="vAlexa" data-id="${esc(p.id)}">Conferir</button><button class="btn sm" data-act="vAlexaDel" data-id="${esc(p.id)}">Descartar</button></span></div>`).join('')}`:''}
+ ${ax.length?`<div class="lsub">A Alexa anotou, falta conferir</div>${ax.map(p=>`<div class="lrow"><span>“${esc(p.texto)}”${p.nota?`<br><small class="vfalta">${esc(p.nota)}</small>`:''}</span><span class="lact">${p.nota&&!p.atId?'':`<button class="btn sm pri" data-act="vAlexa" data-id="${esc(p.id)}">${p.atId?'Abrir horário':'Conferir'}</button>`}<button class="btn sm" data-act="vAlexaDel" data-id="${esc(p.id)}">${p.nota?'Ok':'Descartar'}</button></span></div>`).join('')}`:''}
  <div class="lsub">Confirmar as clientes de amanhã</div>
  ${conf.map(a=>{const c=cliOf(a)||{},u=wa(c.tel,msgConf(a));const st=a.conf?'<span class="pill p-ok">Confirmada</span>':a.avisada?`<span class="pill p-sky">Mensagem enviada</span><button class="btn sm" data-act="confirmou" data-id="${a.id}">Ela confirmou</button>`:(u?waBtn(u,'Mandar lembrete','pri','avisou',a.id):'<span class="note" style="margin:0">Sem telefone</span>');return`<div class="lrow"><span><b class="money">${esc(a.hora)}</b> ${esc(nomeOf(a))}</span><span class="lact">${st}</span></div>`}).join('')||'<p class="note" style="margin:2px 0 0">Ninguém marcado para amanhã.</p>'}
  <div class="lsub">Aniversários desta semana</div>
@@ -915,6 +915,28 @@ function entenderFala(txt0,ctx){
  r.dur=Math.min(300,Math.max(30,sv.reduce((s,x)=>s+durServ(x.nome),0)||60));
  return r}
 
+/* Pedido para desmarcar ou mudar um horário ("desmarcar a Carol de amanhã", "remarcar a Carol para sexta às 3").
+   Devolve null se não for esse tipo de pedido. ctx igual ao de entenderFala, mais atend. */
+const CMD_DESM=/^(desmarcar|desmarca|desmarque|cancelar|cancela|cancele|remover|remove|remova|excluir|exclui|exclua|apagar|apaga|apague|tirar|tira|tire)$/,
+ CMD_MOV=/^(remarcar|remarca|remarque|mudar|muda|mude|passar|passa|passe|trocar|troca|troque|transferir|transfere|adiar|adia|adie|mover|move)$/;
+function comandoFala(txt,ctx){
+ const ow=String(txt).replace(/[,.;!?]/g,' ').split(/\s+/).filter(Boolean);let i=0;
+ while(i<ow.length&&/^(alexa|por|favor|agenda|cleide|quero|preciso|pode|voce|vc)$/.test(semAc(ow[i])))i++;
+ const w0=semAc(ow[i]||'');const tipo=CMD_DESM.test(w0)?'desm':CMD_MOV.test(w0)?'mover':null;if(!tipo)return null;
+ let resto=ow.slice(i+1).join(' ').replace(/^\s*(?:o|a)?\s*(?:hor[aá]rio|atendimento|hora|cliente)\s+(?:da|do|de)\s+/i,'').replace(/^\s*(?:da|do|de)\s+/i,'');
+ let de=resto,para='';
+ if(tipo==='mover'){const m=resto.match(/^(.*?)\s+(?:para|pra|pro|pras)\s+(.*)$/i);if(!m)return{tipo,erro:'Não entendi para quando mudar.'};de=m[1];para=m[2]}
+ const r=entenderFala(de,ctx);if(!r.nome)return{tipo,erro:'Não entendi o nome da cliente.'};
+ const ids=new Set(r.cands),pw=semAc(r.nome).split(' ');
+ let ats=ctx.atend.filter(a=>a.tipo!=='venda'&&a.status==='agendado'&&a.data>=ctx.hoje&&(ids.size?ids.has(a.clienteId):pw.every(x=>semAc(a.nome||'').split(/\s+/).includes(x))));
+ if(r.data)ats=ats.filter(a=>a.data===r.data);if(r.hora)ats=ats.filter(a=>a.hora===r.hora);
+ ats.sort((a,b)=>(a.data+a.hora).localeCompare(b.data+b.hora));
+ if(!ats.length)return{tipo,nome:r.nome,erro:'Não achei horário marcado da '+r.nome+(r.data?' nesse dia':'')+'.'};
+ if(ats.length>1)return{tipo,nome:r.nome,erro:'A '+r.nome+' tem '+ats.length+' horários marcados. Fale o dia para eu saber qual.'};
+ const a=ats[0];if(tipo==='desm')return{tipo,at:a};
+ const n=entenderFala(para,{...ctx,clientes:[]});if(!n.data&&!n.hora)return{tipo,at:a,erro:'Não entendi para quando mudar.'};
+ return{tipo,at:a,data:n.data||a.data,hora:n.hora||a.hora}}
+
 let vRec=null;
 function openFalar(){F={voz:1,txt:''};drawFalar()}
 function drawFalar(){openM(`${mh('Marcar falando')}
@@ -1033,7 +1055,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#tut').hidde
 $('#tundo').addEventListener('click',()=>{if(undoSnap){S=undoSnap;undoSnap=null;save();toast('Desfeito')}});
 
 A.falar=openFalar;A.vOuvir=vOuvir;A.vEntender=vEntender;A.vMarcar=()=>{const fx=[];if(!F.nome)fx.push('o nome da cliente');else if(F.vz&&F.vz.cands.length>1&&!F.clienteId)fx.push('qual cliente é (toque no nome dela acima)');if(!F.hora)fx.push('a hora');if(!F.itens.length)fx.push('o serviço');if(fx.length)return err('Falta '+fx.join(', ')+'. Toque em “Corrigir” para completar ou em “Falar de novo”.');const ap=F.apId;fSave();if(ap&&$('#ov').hidden){S.cfg.alexa=(S.cfg.alexa||[]).filter(p=>p.id!==ap);save()}};
-A.vAlexa=e=>{const p=(S.cfg.alexa||[]).find(x=>x.id===e.dataset.id);if(!p)return;F={voz:1,txt:p.texto,apId:p.id,hoje:p.hoje};vEntender()};
+A.vAlexa=e=>{const p=(S.cfg.alexa||[]).find(x=>x.id===e.dataset.id);if(!p)return;if(p.atId){S.cfg.alexa=S.cfg.alexa.filter(x=>x.id!==p.id);save();if(S.atend.some(a=>a.id===p.atId))openRec(p.atId);else render();return}F={voz:1,txt:p.texto,apId:p.id,hoje:p.hoje};vEntender()};
 A.vAlexaDel=e=>ask('Descartar este pedido da Alexa?','Sim, descartar',()=>{S.cfg.alexa=(S.cfg.alexa||[]).filter(p=>p.id!==e.dataset.id);closeM();save();render()});A.vCorrigir=()=>{if(!F.hora)F.hora='09:00';drawRec()};A.vDeNovo=()=>{F={voz:1,txt:''};drawFalar();vOuvir()};
 A.vCli=e=>{const c=e.dataset.id&&S.clientes.find(x=>x.id===e.dataset.id);if(c){F.clienteId=c.id;F.nome=c.nome;F.tel=c.tel||''}else{F.vz.cands=[]}drawConf()};
 A.sair=()=>ask('Sair da agenda neste aparelho? Para voltar, é só entrar de novo com o e-mail e a senha.','Sim, sair',async()=>{closeM();try{await sb.auth.signOut()}catch(e){}try{localStorage.removeItem(LS)}catch(e){}location.reload()});
@@ -1051,7 +1073,15 @@ async function pedidosAlexa(){
  if(mode!=='cloud'||alxBusy)return;alxBusy=true;
  try{const{data,error}=await sb.from('alexa_pedidos').select('id,texto,criado_em').eq('feito',false).order('criado_em');if(error||!data)return;
   for(const p of data){const{data:ok}=await sb.from('alexa_pedidos').update({feito:true}).eq('id',p.id).eq('feito',false).select('id');if(!ok||!ok.length)continue;
-   const hj=ymd(new Date(p.criado_em)),r=entenderFala(p.texto,{hoje:hj,servicos:S.servicos,produtos:S.estoque.filter(x=>x.tipo==='revenda'),clientes:S.clientes});
+   const hj=ymd(new Date(p.criado_em)),ctx={hoje:hj,servicos:S.servicos,produtos:S.estoque.filter(x=>x.tipo==='revenda'),clientes:S.clientes,atend:S.atend},cm=comandoFala(p.texto,ctx);
+   if(cm){const a=cm.at;
+    if(cm.erro||!a){S.cfg.alexa=[...(S.cfg.alexa||[]),{id:p.id,texto:p.texto,hoje:hj,nota:cm.erro,atId:a?a.id:''}];toast('A Alexa pediu para '+(cm.tipo==='desm'?'desmarcar':'mudar')+' um horário. Confira nos lembretes')}
+    else if(cm.tipo==='desm'){const old=JSON.parse(JSON.stringify(a));a.status='faltou';a.obs=((a.obs||'')+' Desmarcado pela Alexa.').trim();applyStock(old,a);toast('Alexa desmarcou: '+nomeOf(a)+', '+sd(a.data)+' às '+a.hora)}
+    else{const nv={...a,data:cm.data,hora:cm.hora},cf=conflitos(nv);
+     if(cf.length){S.cfg.alexa=[...(S.cfg.alexa||[]),{id:p.id,texto:p.texto,hoje:hj,atId:a.id,nota:'O novo horário ('+sd(cm.data)+' às '+cm.hora+') já está ocupado com '+cf.map(nomeOf).join(', ')+'. Não mudei nada.'}];toast('A Alexa pediu para mudar um horário, mas está ocupado. Confira nos lembretes')}
+     else{a.data=cm.data;a.hora=cm.hora;a.obs=((a.obs||'')+' Remarcado pela Alexa.').trim();toast('Alexa mudou: '+nomeOf(a)+' para '+sd(a.data)+' às '+a.hora)}}
+    save();render();continue}
+   const r=entenderFala(p.texto,ctx);
    if(r.nome&&r.hora&&r.itens.length&&!(r.cands.length>1&&!r.clienteId)){
     const c=findCli(r.nome,'',r.clienteId),rec={id:uid(),tipo:'atend',clienteId:c.id,nome:c.nome,data:r.data||(r.hora<=hm2(new Date(p.criado_em))?addD(hj,1):hj),hora:r.hora,dur:r.dur,itens:r.itens.map(i=>({nome:i.nome,preco:num(i.preco),qtd:i.qtd||1,...(i.prodId?{prodId:i.prodId}:{})})),pag:[],status:'agendado',obs:'Marcado pela Alexa'};
     applyStock(null,rec);S.atend.push(rec);toast('Alexa marcou: '+c.nome+', '+sd(rec.data)+' às '+rec.hora)}
