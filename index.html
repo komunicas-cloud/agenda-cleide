@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Agenda">
 <title>Agenda da Cleide</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -460,7 +463,7 @@ function render(){
  if(!S.cfg.started){v.innerHTML=(mode==='pending'||(mode==='cloud'&&!loaded))?'<div class="card empty"><b>Abrindo sua agenda…</b>Só um instante.</div>':welcome();return}
  v.innerHTML={agenda:vAgenda,clientes:vClientes,'quem-deve':vDeve,estoque:vEstoque,fechamento:vFech}[tab]();
 }
-function loginV(){return`<div class="panel welcome"><h2>Entrar na agenda</h2><p>Use o e-mail e a senha que você recebeu para esta agenda.</p><form id="flogin" style="text-align:left"><label class="f" for="lEmail">E-mail</label><input class="in" id="lEmail" type="email" autocomplete="username" required><label class="f" for="lSenha">Senha</label><input class="in" id="lSenha" type="password" autocomplete="current-password" required><p class="err" id="lErr" hidden></p><div class="mf"><button class="btn pri big" type="submit" id="lBtn">Entrar</button></div></form></div>`}
+function loginV(){return`<div class="panel welcome"><h2>Entrar na agenda</h2><p>Use o e-mail e a senha que você recebeu para esta agenda.</p><p class="note">Dica: abra o site no Safari ou no Chrome (não pelo link dentro do WhatsApp) e coloque na tela inicial. Assim você entra uma vez só.</p><form id="flogin" style="text-align:left"><label class="f" for="lEmail">E-mail</label><input class="in" id="lEmail" type="email" autocomplete="username" required><label class="f" for="lSenha">Senha</label><input class="in" id="lSenha" type="password" autocomplete="current-password" required><p class="err" id="lErr" hidden></p><div class="mf"><button class="btn pri big" type="submit" id="lBtn">Entrar</button></div></form></div>`}
 function welcome(){return`<div class="panel welcome"><h2>Bem-vinda, Cleide!</h2><p>Aqui você marca os horários, vende produtos, vê quem está te devendo, cuida do estoque e faz o fechamento do mês. Tudo fica guardado sozinho.</p><div class="chips"><button class="btn pri big" data-act="comecar">Começar a usar</button><button class="btn big" data-act="exemplo">Ver com exemplos</button></div><p class="note">Com exemplos você treina à vontade. Depois é só apertar “Apagar exemplos”.</p></div>`}
 
 function apCard(a){
@@ -910,7 +913,7 @@ function drawConf(){const r=F.vz,T=tot(F),c=F.clienteId&&S.clientes.find(x=>x.id
  <div class="ftot"><span>Total</span><b>${R(T)}</b></div>
  ${cf.length?`<div class="confl" style="margin-top:10px"><b>Esse horário está ocupado.</b> Você já tem ${cf.map(a=>`<b>${esc(nomeOf(a))}</b> (${a.hora} às ${endOf(a)})`).join(', ')}.</div>`:''}
  <div id="fConf"></div><p class="err" id="fErr" hidden></p>
- <div class="mf"><button class="btn pri big" data-act="vMarcar"${F.nome&&F.hora&&F.itens.length&&!(r.cands.length>1&&!F.clienteId)?'':' disabled'}>Está certo, marcar</button><button class="btn big" data-act="vCorrigir">Corrigir</button><button class="btn big" data-act="vDeNovo">Falar de novo</button></div>`)}
+ <div class="mf"><button class="btn pri big" data-act="vMarcar">Está certo, marcar</button><button class="btn big" data-act="vCorrigir">Corrigir</button><button class="btn big" data-act="vDeNovo">Falar de novo</button></div>`)}
 
 /* ---------- ações ---------- */
 const A={
@@ -991,7 +994,7 @@ document.addEventListener('change',e=>{const t=e.target;
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#tut').hidden)tutGo(99);else if(!$('#ov').hidden)closeM()}});
 $('#tundo').addEventListener('click',()=>{if(undoSnap){S=undoSnap;undoSnap=null;save();toast('Desfeito')}});
 
-A.falar=openFalar;A.vOuvir=vOuvir;A.vEntender=vEntender;A.vMarcar=()=>{const ap=F.apId;fSave();if(ap&&$('#ov').hidden){S.cfg.alexa=(S.cfg.alexa||[]).filter(p=>p.id!==ap);save()}};
+A.falar=openFalar;A.vOuvir=vOuvir;A.vEntender=vEntender;A.vMarcar=()=>{const fx=[];if(!F.nome)fx.push('o nome da cliente');else if(F.vz&&F.vz.cands.length>1&&!F.clienteId)fx.push('qual cliente é (toque no nome dela acima)');if(!F.hora)fx.push('a hora');if(!F.itens.length)fx.push('o serviço');if(fx.length)return err('Falta '+fx.join(', ')+'. Toque em “Corrigir” para completar ou em “Falar de novo”.');const ap=F.apId;fSave();if(ap&&$('#ov').hidden){S.cfg.alexa=(S.cfg.alexa||[]).filter(p=>p.id!==ap);save()}};
 A.vAlexa=e=>{const p=(S.cfg.alexa||[]).find(x=>x.id===e.dataset.id);if(!p)return;F={voz:1,txt:p.texto,apId:p.id,hoje:p.hoje};vEntender()};
 A.vAlexaDel=e=>ask('Descartar este pedido da Alexa?','Sim, descartar',()=>{S.cfg.alexa=(S.cfg.alexa||[]).filter(p=>p.id!==e.dataset.id);closeM();save();render()});A.vCorrigir=()=>{if(!F.hora)F.hora='09:00';drawRec()};A.vDeNovo=()=>{F={voz:1,txt:''};drawFalar();vOuvir()};
 A.vCli=e=>{const c=e.dataset.id&&S.clientes.find(x=>x.id===e.dataset.id);if(c){F.clienteId=c.id;F.nome=c.nome;F.tel=c.tel||''}else{F.vz.cands=[]}drawConf()};
@@ -1037,7 +1040,7 @@ document.addEventListener('submit',async e=>{
 route();
 (async()=>{
  if(!window.supabase||SB_URL.startsWith('COLE')){mode='local';setSync('Sem conexão com o banco. Salvo neste aparelho',true);render();return}
- sb=window.supabase.createClient(SB_URL,SB_KEY);
+ sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,storage:window.localStorage}});
  const {data}=await sb.auth.getSession();
  if(data&&data.session)startCloud();
  else{mode='login';setSync('Entre para ver a agenda');render()}
