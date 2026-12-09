@@ -1076,7 +1076,13 @@ let alxBusy=false;
 const hm2=d=>pad(d.getHours())+':'+pad(d.getMinutes());
 async function pedidosAlexa(){
  if(mode!=='cloud'||alxBusy)return;alxBusy=true;
- try{const{data,error}=await sb.from('alexa_pedidos').select('id,texto,criado_em').eq('feito',false).order('criado_em');if(error||!data)return;
+ try{let mx=false;for(const q of [...(S.cfg.alexa||[])]){if(!q.nota||q.atId||q.rt||q.hoje!==today())continue;q.rt=1;mx=true;
+   const cm=comandoFala(q.texto,{hoje:q.hoje,servicos:S.servicos,produtos:S.estoque.filter(x=>x.tipo==='revenda'),clientes:S.clientes,atend:S.atend});if(!cm||cm.erro||!cm.at)continue;const a=cm.at;
+   if(cm.tipo==='desm'){const old=JSON.parse(JSON.stringify(a));a.status='faltou';a.obs=((a.obs||'')+' Desmarcado pela Alexa.').trim();applyStock(old,a);toast('Alexa desmarcou: '+nomeOf(a)+', '+sd(a.data)+' às '+a.hora)}
+   else{if(conflitos({...a,data:cm.data,hora:cm.hora}).length)continue;a.data=cm.data;a.hora=cm.hora;a.obs=((a.obs||'')+' Remarcado pela Alexa.').trim();toast('Alexa mudou: '+nomeOf(a)+' para '+sd(a.data)+' às '+a.hora)}
+   S.cfg.alexa=S.cfg.alexa.filter(x=>x!==q)}
+  if(mx){save();render()}
+  const{data,error}=await sb.from('alexa_pedidos').select('id,texto,criado_em').eq('feito',false).order('criado_em');if(error||!data)return;
   for(const p of data){const{data:ok}=await sb.from('alexa_pedidos').update({feito:true}).eq('id',p.id).eq('feito',false).select('id');if(!ok||!ok.length)continue;
    const hj=ymd(new Date(p.criado_em)),ctx={hoje:hj,servicos:S.servicos,produtos:S.estoque.filter(x=>x.tipo==='revenda'),clientes:S.clientes,atend:S.atend},cm=comandoFala(p.texto,ctx);
    if(cm){const a=cm.at;
@@ -1101,7 +1107,11 @@ async function startCloud(){
  pedidosAlexa();
  if(failed)save()}
 addEventListener('online',()=>{if(mode==='cloud'){failed=false;save();pull().catch(console.warn)}});
-document.addEventListener('visibilitychange',()=>{if(mode==='cloud'&&!document.hidden)pull().then(pedidosAlexa).catch(console.warn)});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)novaVersao();if(mode==='cloud'&&!document.hidden)pull().then(pedidosAlexa).catch(console.warn)});
+/* Atualiza sozinho quando sai versão nova do site (só se nada estiver aberto na tela). */
+const VERSAO='2026-12-09c';
+async function novaVersao(){if(location.protocol==='file:')return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const VERSAO='([^']+)'/);if(m&&m[1]!==VERSAO&&$('#ov').hidden)location.reload()}catch(e){}}
+setInterval(novaVersao,5*60*1000);
 document.addEventListener('submit',async e=>{
  if(e.target.id!=='flogin')return;e.preventDefault();
  const em=$('#lEmail').value.trim(),pw=$('#lSenha').value,er=$('#lErr'),b=$('#lBtn');
