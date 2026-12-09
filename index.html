@@ -850,6 +850,8 @@ function exemplo(){
 const semAc=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const NUMW={zero:0,um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,oito:8,nove:9,dez:10,onze:11,doze:12,treze:13,quatorze:14,catorze:14,quinze:15,dezesseis:16,dezessete:17,dezoito:18,dezenove:19,vinte:20,trinta:30,quarenta:40,cinquenta:50,sessenta:60,setenta:70,oitenta:80,noventa:90,cem:100,cento:100,duzentos:200,trezentos:300,quatrocentos:400,quinhentos:500};
 const STOPW=new Set(['de','da','do','das','dos','e','em','com','para','pra','a','o','as','os','no','na','um','uma']);
+/* Mesma pronúncia, grafia diferente: Carol/Karol, Thaís/Taís, Luiza/Luísa, Kelly/Keli */
+const fon=w=>semAc(w).replace(/ph/g,'f').replace(/th/g,'t').replace(/y/g,'i').replace(/w/g,'v').replace(/c(?=[ei])/g,'s').replace(/qu(?=[ei])/g,'k').replace(/k/g,'c').replace(/z/g,'s').replace(/^h/,'').replace(/(.)\1+/g,'$1').replace(/e$/,'i');
 const stem=w=>w.replace(/s$/,'').slice(0,5);
 const MESN=['janeiro','fevereiro','marco','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 const DIAN=['domingo','segunda','terca','quarta','quinta','sexta','sabado'];
@@ -902,14 +904,14 @@ function entenderFala(txt0,ctx){
  const ok=j=>!used.has(j)&&tk[j]!=='|'&&!/\d/.test(tk[j])&&!STOPW.has(tk[j])&&!FILL.test(tk[j])&&!DIAN.includes(tk[j])&&!MESN.includes(tk[j]);
  const grupos=[];let g=null;
  for(let j=0;j<tk.length;j++){if(ok(j)){if(!g){g=[];grupos.push(g)}g.push(tk[j])}else if(g&&STOPW.has(tk[j])&&!used.has(j)&&tk[j+1]&&ok(j+1)&&/^(de|da|do|das|dos)$/.test(tk[j]))g.push(tk[j]);else g=null}
- const cliW=ctx.clientes.map(c=>semAc(c.nome).replace(/[()]/g,'').split(/\s+/));
+ const cliW=ctx.clientes.map(c=>semAc(c.nome).replace(/[()]/g,'').split(/\s+/).map(fon));
  let gs=grupos.map(x=>x.slice(0,4)).filter(x=>x.length);
- const gb=gs.find(x=>cliW.some(cw=>x.filter(w=>!STOPW.has(w)).every(w=>cw.includes(w))))||gs[0]||[];
+ const gb=gs.find(x=>cliW.some(cw=>x.filter(w=>!STOPW.has(w)).every(w=>cw.includes(fon(w)))))||gs[0]||[];
  const orig=new Map();String(txt).replace(/[,.;!?]/g,' ').split(/\s+/).forEach(w=>{const k=semAc(w).replace(/[^a-z]/g,'');if(k&&!orig.has(k))orig.set(k,w)});
  r.nome=gb.map(w=>{const o=orig.get(w)||w;return STOPW.has(w)?o.toLowerCase():o.charAt(0).toUpperCase()+o.slice(1)}).join(' ');
  const nn=semAc(r.nome);
- if(nn){const ex=ctx.clientes.filter(c=>semAc(c.nome)===nn);const pw=nn.split(' ').filter(w=>!STOPW.has(w));
-  r.cands=(ex.length?ex:ctx.clientes.filter(c=>{const cw=semAc(c.nome).replace(/[()]/g,'').split(/\s+/);return pw.every(p=>cw.includes(p))})).map(c=>c.id);
+ if(nn){const ex=ctx.clientes.filter(c=>semAc(c.nome)===nn);const pw=nn.split(' ').filter(w=>!STOPW.has(w)).map(fon);
+  r.cands=(ex.length?ex:ctx.clientes.filter(c=>{const cw=semAc(c.nome).replace(/[()]/g,'').split(/\s+/).map(fon);return pw.every(p=>cw.includes(p))})).map(c=>c.id);
   if(r.cands.length===1){r.clienteId=r.cands[0];r.nome=ctx.clientes.find(c=>c.id===r.clienteId).nome}}
  r.itens.sort((a,b)=>!!a.prodId-!!b.prodId);
  // valor falado
@@ -930,9 +932,9 @@ function comandoFala(txt,ctx){
  let de=resto,para='';
  if(tipo==='mover'){const m=resto.match(/^(.*?)\s+(?:para|pra|pro|pras)\s+(.*)$/i);if(!m)return{tipo,erro:'Não entendi para quando mudar.'};de=m[1];para=m[2]}
  const r=entenderFala(de,ctx);if(!r.nome)return{tipo,erro:'Não entendi o nome da cliente.'};
- const ids=new Set(r.cands),pw=semAc(r.nome).split(' ');
- let ats=ctx.atend.filter(a=>a.tipo!=='venda'&&a.status==='agendado'&&a.data>=ctx.hoje&&(ids.size?ids.has(a.clienteId):pw.every(x=>semAc(a.nome||'').split(/\s+/).includes(x))));
- if(r.data)ats=ats.filter(a=>a.data===r.data);if(r.hora)ats=ats.filter(a=>a.hora===r.hora);
+ const ids=new Set(r.cands),pw=semAc(r.nome).split(' ').filter(w=>!STOPW.has(w)).map(fon);
+ let ats=ctx.atend.filter(a=>a.tipo!=='venda'&&a.status==='agendado'&&a.data>=ctx.hoje&&(ids.size?ids.has(a.clienteId):pw.every(x=>semAc(a.nome||'').split(/\s+/).map(fon).includes(x))));
+ if(r.data)ats=ats.filter(a=>a.data===r.data);if(r.hora){const mm=h=>(hm(h)%720);ats=ats.filter(a=>mm(a.hora)===mm(r.hora))}
  ats.sort((a,b)=>(a.data+a.hora).localeCompare(b.data+b.hora));
  if(!ats.length)return{tipo,nome:r.nome,erro:'Não achei horário marcado da '+r.nome+(r.data?' nesse dia':'')+'.'};
  if(ats.length>1)return{tipo,nome:r.nome,erro:'A '+r.nome+' tem '+ats.length+' horários marcados. Fale o dia para eu saber qual.'};
