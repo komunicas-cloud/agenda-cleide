@@ -862,7 +862,7 @@ function corrigeFala(txt,ctx){const voc=new Map();[...ctx.servicos,...ctx.produt
  const nomes=new Set(ctx.clientes.flatMap(c=>semAc(c.nome).split(/[^a-z]+/)));
  const ow=String(txt).split(/\s+/).filter(Boolean),out=[];
  for(let i=0;i<ow.length;){let fix=null;
-  for(let n=3;n>=1&&!fix;n--){if(i+n>ow.length)continue;const ws=ow.slice(i,i+n).map(w=>semAc(w).replace(/[^a-z]/g,''));if(ws.some(w=>!w)||(n>1&&ws.some(w=>STOPW.has(w)&&w.length>2)))continue;
+  for(let n=3;n>=1&&!fix;n--){if(i+n>ow.length)continue;const ws=ow.slice(i,i+n).map(w=>semAc(w).replace(/[^a-z]/g,''));if(ws.some(w=>!w)||(n>1&&ws.some(w=>STOPW.has(w)||voc.has(w)||/^(as|ao|aos|pra|pro|hoje|dia)$/.test(w))))continue;
    const j=ws.join('');if(j.length<5||voc.has(j)&&n===1)continue;if(n===1&&nomes.has(j))continue;
    for(const[k,w]of voc){if(k[0]!==j[0])continue;const d=levD(j,k);if(d<=Math.floor(k.length*.3)&&(!fix||d<fix.d))fix={d,w,n}}}
   if(fix){out.push(fix.w);i+=fix.n}else out.push(ow[i++])}
@@ -883,22 +883,11 @@ function entenderFala(txt0,ctx){
  if(!r.data&&(m=tira(/\bdia\s+(\d{1,2})\b/))){let d=h0.slice(0,8)+pad(+m[1]);if(d<h0)d=addM(h0.slice(0,7),1)+'-'+pad(+m[1]);r.data=d}
  if(!r.data&&(m=tira(/\b(?:na |no |nesta |neste |essa |esse |proxima |proximo )?(segunda|terca|quarta|quinta|sexta|sabado|domingo)(?:\s*feira)?\b/))){const w=DIAN.indexOf(m[1]);let n=(w-pd(h0).getDay()+7)%7||7;r.data=addD(h0,n)}
  // hora
- m=tira(/\b(\d{1,2}):(\d{2})\b/)||tira(/\b(\d{1,2})\s*(?:h|hs|horas?)\s*(?:e\s*)?(\d{1,2}|meia)?\b(?:\s*minutos?)?/)||tira(/\b(?:as|a|pras|para as)\s+(\d{1,2})(?:\s+e\s+(\d{1,2}|meia))?\b/)||tira(/\b(\d{1,2})\s+e\s+(\d{2}|meia)\b/);
+ m=tira(/\b(\d{1,2}):(\d{2})\b/)||tira(/\b(\d{1,2})\s*(?:h|hs|horas?)\s*(?:e\s*)?(\d{1,2}|meia)?\b(?:\s*minutos?)?/)||tira(/\b(?:as|a|pras|para as)\s+(\d{1,2})(?:\s+e\s+(\d{1,2}|meia))?\b/)||tira(/\b(\d{1,2})(?:\s+e\s+(\d{1,2}|meia))?(?=\s+(?:da|de)\s+(?:manha|tarde|noite)\b)/)||tira(/\b(\d{1,2})\s+e\s+(\d{2}|meia)\b/);
  if(m){let h=+m[1],mi=m[2]==='meia'?30:+(m[2]||0);const p=tira(/\b(?:da|de)\s+(manha|tarde|noite)\b/);if(p&&p[1]!=='manha'&&h<12)h+=12;else if(!p&&h>=1&&h<=7)h+=12;if(h<24&&mi<60)r.hora=pad(h)+':'+pad(mi)}
  // nome (do começo da frase original)
  const lista=[...ctx.servicos.map(s=>({...s,tipo:'s'})),...ctx.produtos.map(p=>({...p,tipo:'p'}))].map(c=>({...c,st:semAc(c.nome).split(/\s+/).filter(w=>w&&!STOPW.has(w)).map(stem)}));
  const stAll=new Set(lista.flatMap(c=>c.st));
- const CMD=/^(alexa|adicionar|adiciona|adicione|marcar|marca|marque|agendar|agenda|agende|anotar|anota|anote|coloca|coloque|colocar|por|poe|na|no|a|o|para|pra|cliente|horario|atendimento|agenda,?)$/;
- const ow=String(txt).replace(/[,.;!?]/g,' ').split(/\s+/).filter(Boolean);let i=0;while(i<ow.length&&CMD.test(semAc(ow[i])))i++;
- const nm=[];const PARA=/^(hoje|amanha|depois|dia|as|às|a|vai|quer|fazer|faz|vem|com|e|na|no|para|pra|r\$|valor|que|numero|telefone)$/;
- for(;i<ow.length&&nm.length<4;i++){const w=semAc(ow[i]);if(PARA.test(w)||/\d/.test(w)||DIAN.includes(w.split('-')[0])||stAll.has(stem(w))||w in NUMW)break;if(STOPW.has(w)){const nx=semAc(ow[i+1]||'');if(!nx||PARA.test(nx)||stAll.has(stem(nx))||STOPW.has(nx))break}nm.push(ow[i])}
- while(nm.length&&STOPW.has(semAc(nm[nm.length-1])))nm.pop();
- r.nome=nm.map(w=>w.charAt(0).toUpperCase()+w.slice(1)).join(' ');
- const nn=semAc(r.nome);
- if(nn){t=t.replace(new RegExp('\\b'+nn.replace(/[^a-z0-9 ]/g,'').replace(/\s+/,'\\s+')+'\\b'),' | ');
-  const ex=ctx.clientes.filter(c=>semAc(c.nome)===nn);const pw=nn.split(' ');
-  r.cands=(ex.length?ex:ctx.clientes.filter(c=>{const cw=semAc(c.nome).replace(/[()]/g,'').split(/\s+/);return pw.every(p=>cw.includes(p))})).map(c=>c.id);
-  if(r.cands.length===1){r.clienteId=r.cands[0];r.nome=ctx.clientes.find(c=>c.id===r.clienteId).nome}}
  // serviços e produtos
  const tk=t.split(' ').filter(Boolean),used=new Set(),ts=tk.map(w=>STOPW.has(w)||w==='|'?null:stem(w));
  for(;;){let best=null;
@@ -908,6 +897,20 @@ function entenderFala(txt0,ctx){
   for(let j=f-1;j>=Math.max(0,f-2);j--){if(/^\d{1,2}$/.test(tk[j])&&!used.has(j)){q=+tk[j];used.add(j);break}if(tk[j]==='|')break}
   const it=best.c.tipo==='s'?{nome:best.c.nome,preco:+best.c.preco||0,qtd:1}:{nome:best.c.nome,preco:+best.c.preco||0,qtd:Math.max(1,q),prodId:best.c.id,custo:best.c.custo};
   const ja=r.itens.find(x=>x.nome===it.nome);if(ja)ja.qtd+=it.qtd;else r.itens.push(it)}
+ // nome: o que sobrou depois de tirar dia, hora, valor, serviços e produtos (em qualquer ordem)
+ const FILL=/^(alexa|adicionar|adiciona|adicione|marcar|marca|marque|agendar|agenda|agende|anotar|anota|anote|coloca|coloque|colocar|por|poe|favor|cliente|clientes|horario|atendimento|hoje|amanha|depois|dia|as|vai|quer|fazer|faz|vem|com|valor|que|numero|telefone|horas?|reais|real|tarde|manha|noite|feira|proxima|proximo|nesta|neste|essa|esse|seu|sua|dela|dele|ela|ele|servico|produto|produtos|tambem|mais|so|ai|pode|quero|preciso|vou|ta|e)$/;
+ const ok=j=>!used.has(j)&&tk[j]!=='|'&&!/\d/.test(tk[j])&&!STOPW.has(tk[j])&&!FILL.test(tk[j])&&!DIAN.includes(tk[j])&&!MESN.includes(tk[j]);
+ const grupos=[];let g=null;
+ for(let j=0;j<tk.length;j++){if(ok(j)){if(!g){g=[];grupos.push(g)}g.push(tk[j])}else if(g&&STOPW.has(tk[j])&&!used.has(j)&&tk[j+1]&&ok(j+1)&&/^(de|da|do|das|dos)$/.test(tk[j]))g.push(tk[j]);else g=null}
+ const cliW=ctx.clientes.map(c=>semAc(c.nome).replace(/[()]/g,'').split(/\s+/));
+ let gs=grupos.map(x=>x.slice(0,4)).filter(x=>x.length);
+ const gb=gs.find(x=>cliW.some(cw=>x.filter(w=>!STOPW.has(w)).every(w=>cw.includes(w))))||gs[0]||[];
+ const orig=new Map();String(txt).replace(/[,.;!?]/g,' ').split(/\s+/).forEach(w=>{const k=semAc(w).replace(/[^a-z]/g,'');if(k&&!orig.has(k))orig.set(k,w)});
+ r.nome=gb.map(w=>{const o=orig.get(w)||w;return STOPW.has(w)?o.toLowerCase():o.charAt(0).toUpperCase()+o.slice(1)}).join(' ');
+ const nn=semAc(r.nome);
+ if(nn){const ex=ctx.clientes.filter(c=>semAc(c.nome)===nn);const pw=nn.split(' ').filter(w=>!STOPW.has(w));
+  r.cands=(ex.length?ex:ctx.clientes.filter(c=>{const cw=semAc(c.nome).replace(/[()]/g,'').split(/\s+/);return pw.every(p=>cw.includes(p))})).map(c=>c.id);
+  if(r.cands.length===1){r.clienteId=r.cands[0];r.nome=ctx.clientes.find(c=>c.id===r.clienteId).nome}}
  r.itens.sort((a,b)=>!!a.prodId-!!b.prodId);
  // valor falado
  const sv=r.itens.filter(x=>!x.prodId),pr=r2(r.itens.filter(x=>x.prodId).reduce((s,x)=>s+x.preco*x.qtd,0));
