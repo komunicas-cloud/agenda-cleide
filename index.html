@@ -672,18 +672,14 @@ function openRec(id,pre={}){
  if(!a&&pre.clienteId){const c=S.clientes.find(x=>x.id===pre.clienteId);if(c){F.nome=c.nome;F.tel=c.tel||''}}
  drawRec()}
 function drawRec(){const T=tot(F),P=pago(F);
- openM(`${mh(F.done?'Atendimento feito':F.id?'Ver ou mudar horário':'Marcar horário')}${F.done?'<p class="note" style="margin:0 0 4px">Confira o nome, os serviços e os valores. Se mudou alguma coisa, é só corrigir aqui.</p>':''}
- <label class="f" for="fSel">Nome da cliente</label>${cliList()}<input class="in" id="fNome" data-f="nome" list="dlCli" value="${esc(F.nome)}" autocomplete="off" placeholder="Ou escreva o nome (cliente nova)" aria-label="Nome da cliente">
- <label class="f" for="fTel">Telefone ou WhatsApp <small>(se for cliente nova)</small></label><input class="in" id="fTel" data-f="tel" inputmode="tel" value="${esc(F.tel)}" placeholder="(11) 90000-0000">
- <div class="two"><div><label class="f" for="fData">Dia</label><input class="in" id="fData" type="date" data-f="data" value="${F.data}"></div><div><label class="f" for="fHora">Hora</label><input class="in" id="fHora" type="time" data-f="hora" value="${F.hora}"></div></div>
- <label class="f" for="fDur">Quanto tempo vai levar? <small>(de 5 em 5 minutos)</small></label><select class="in" id="fDur" data-f="dur">${(DURS.includes(+F.dur)?DURS:[...DURS,+F.dur].sort((a,b)=>a-b)).map(m=>`<option value="${m}"${+F.dur===m?' selected':''}>${durTxt(m)}</option>`).join('')}</select><p class="hint" id="fHint"></p>
- <label class="f">Serviços <small>(toque para pôr)</small></label><div class="chips">${S.servicos.map(s=>`<button class="chip" data-act="fServ" data-n="${esc(s.nome)}" data-p="${s.preco}">${esc(s.nome)} <small>${R(s.preco)}</small></button>`).join('')}<button class="chip" data-act="fOutro">+ Outro serviço</button></div>
+ const bNome=` <label class="f" for="fSel">Nome da cliente</label>${cliList()}<input class="in" id="fNome" data-f="nome" list="dlCli" value="${esc(F.nome)}" autocomplete="off" placeholder="Ou escreva o nome (cliente nova)" aria-label="Nome da cliente">
+ <label class="f" for="fTel">Telefone ou WhatsApp <small>(se for cliente nova)</small></label><input class="in" id="fTel" data-f="tel" inputmode="tel" value="${esc(F.tel)}" placeholder="(11) 90000-0000">`,bHora=` <div class="two"><div><label class="f" for="fData">Dia</label><input class="in" id="fData" type="date" data-f="data" value="${F.data}"></div><div><label class="f" for="fHora">Hora</label><input class="in" id="fHora" type="time" data-f="hora" value="${F.hora}"></div></div>
+ <label class="f" for="fDur">Quanto tempo vai levar? <small>(de 5 em 5 minutos)</small></label><select class="in" id="fDur" data-f="dur">${(DURS.includes(+F.dur)?DURS:[...DURS,+F.dur].sort((a,b)=>a-b)).map(m=>`<option value="${m}"${+F.dur===m?' selected':''}>${durTxt(m)}</option>`).join('')}</select><p class="hint" id="fHint"></p>`,bServ=` <label class="f">Serviços <small>(toque para pôr)</small></label><div class="chips">${S.servicos.map(s=>`<button class="chip" data-act="fServ" data-n="${esc(s.nome)}" data-p="${s.preco}">${esc(s.nome)} <small>${R(s.preco)}</small></button>`).join('')}<button class="chip" data-act="fOutro">+ Outro serviço</button></div>
  <label class="f">Serviços escolhidos</label>
  ${F.itens.map((i,k)=>`<div class="it2">${i.livre?`<input class="in" data-i="${k}" data-k="nome" value="${esc(i.nome)}" placeholder="Qual serviço?" aria-label="Nome do serviço">`:`<span class="nm">${esc(i.nome)}${(+i.qtd||1)>1?' ×'+i.qtd:''}</span>`}<input class="in" data-i="${k}" data-k="preco" inputmode="decimal" value="${esc(String(i.preco).replace('.',','))}" aria-label="Preço"><button class="rm" data-act="fRm" data-i="${k}" aria-label="Tirar">×</button></div>`).join('')||'<p class="note" style="margin:0">Nenhum serviço ainda. Toque num serviço acima.</p>'}
- <div class="ftot"><span>Total</span><b id="fTot">${R(T)}</b></div>
- <label class="f">Situação</label><div class="seg">${[['agendado','Marcado'],['feito','Já atendi'],['faltou','Faltou ou desmarcou']].map(([v,l])=>`<button class="chip${F.status===v?' on':''}" data-act="fSt" data-v="${v}">${l}</button>`).join('')}</div>
- ${pagList()}${F.status!=='faltou'?paySec(T,P,false):''}
- <label class="f" for="fObs">Anotação <small>(cor do esmalte, alergia…)</small></label><textarea class="in" id="fObs" data-f="obs">${esc(F.obs)}</textarea>
+ <div class="ftot"><span>Total</span><b id="fTot">${R(T)}</b></div>`,bSit=` <label class="f">Situação</label><div class="seg">${[['agendado','Marcado'],['feito','Já atendi'],['faltou','Faltou ou desmarcou']].map(([v,l])=>`<button class="chip${F.status===v?' on':''}" data-act="fSt" data-v="${v}">${l}</button>`).join('')}</div>`,bPag=` ${pagList()}${F.status!=='faltou'?paySec(T,P,false):''}`,bObs=` <label class="f" for="fObs">Anotação <small>(cor do esmalte, alergia…)</small></label><textarea class="in" id="fObs" data-f="obs">${esc(F.obs)}</textarea>`;
+ openM(`${mh(F.done?'Atendimento feito':F.id?'Ver ou mudar horário':'Marcar horário')}${F.done?'<p class="note" style="margin:0 0 4px">Confira o pagamento, o horário e os serviços. Se mudou alguma coisa, é só corrigir aqui.</p>':''}
+ ${F.done?bSit+bPag+bHora+bNome+bServ+bObs:bNome+bHora+bServ+bSit+bPag+bObs}
  <div id="fConf"></div><p class="err" id="fErr" hidden></p>
  <div class="mf">${F.done?'<button class="btn pri big" data-act="fSalvar">Confirmar</button><button class="btn big" data-act="fSalvarVenda">Confirmar e vender produto</button><button class="btn big" data-act="fechar">Voltar</button>':`<button class="btn pri big" data-act="fSalvar">Salvar</button><button class="btn big" data-act="fechar">Cancelar</button>${F.id?'<button class="btn big danger" data-act="fApagar">Apagar</button>':''}`}</div>`);recHint()}
 function fSave(){
@@ -1129,7 +1125,7 @@ async function startCloud(){
 addEventListener('online',()=>{if(mode==='cloud'){failed=false;save();pull().catch(console.warn)}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)novaVersao();if(mode==='cloud'&&!document.hidden)pull().then(pedidosAlexa).catch(console.warn)});
 /* Atualiza sozinho quando sai versão nova do site (só se nada estiver aberto na tela). */
-const VERSAO='2026-12-10b';
+const VERSAO='2026-12-10c';
 async function novaVersao(){if(location.protocol==='file:')return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const VERSAO='([^']+)'/);if(m&&m[1]!==VERSAO&&$('#ov').hidden)location.replace(location.pathname+'?v='+encodeURIComponent(m[1]))}catch(e){}}
 setInterval(novaVersao,5*60*1000);
 document.addEventListener('submit',async e=>{
