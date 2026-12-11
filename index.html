@@ -296,6 +296,15 @@ footer .fp{display:inline-block;padding:6px 14px;border-radius:999px;font-size:1
 .lemb{grid-area:lemb}
 .lsub{font-size:13px;color:var(--soft);margin:10px 0 2px;font-weight:500}
 .clsel{margin-bottom:8px}
+.selbtn{text-align:left;cursor:pointer;display:flex;justify-content:space-between;align-items:center;font:inherit;color:var(--ink)}
+.pick{position:fixed;inset:0;z-index:70;background:rgba(40,15,25,.35);display:flex;align-items:center;justify-content:center;padding:16px}
+.pickp{background:var(--solid);color:var(--ink);border-radius:22px;width:min(440px,100%);max-height:86vh;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.pickp h4{margin:0;padding:16px 18px 8px;font-size:18px}
+.pickl{overflow-y:auto;padding:0 8px 8px}
+.pki{display:flex;align-items:center;gap:12px;padding:12px 10px;border-bottom:1px solid var(--line);font-size:16px;cursor:pointer}
+.pki input{width:22px;height:22px;accent-color:var(--pri);flex:none}
+.pki span{flex:1}.pki small{color:var(--soft)}
+.pickf{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}.pickf .btn{flex:1}
 .b-vago{width:100%;text-align:left;background:transparent;border:2px dashed color-mix(in srgb,var(--pk2) 70%,transparent);color:var(--ink);cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .b-vago b{font-weight:600}.b-vago span{font-size:13px;color:var(--soft)}
 .b-vago:hover{background:color-mix(in srgb,var(--pk1) 25%,transparent)}
@@ -672,12 +681,13 @@ function openRec(id,pre={}){
  F=a?{...clone(a),nome:nomeOf(a),tel:(cliOf(a)||{}).tel||'',dur:a.dur||60,pay:'nada',val:'',forma:'Pix'}:{id:null,clienteId:'',nome:'',tel:'',data:dia,hora:'09:00',dur:60,itens:[],pag:[],status:'agendado',obs:'',pay:'nada',val:'',forma:'Pix',...pre};
  if(!a&&pre.clienteId){const c=S.clientes.find(x=>x.id===pre.clienteId);if(c){F.nome=c.nome;F.tel=c.tel||''}}
  drawRec()}
+function redrawRec(){const o=$('#ov'),y=o?o.scrollTop:0;drawRec();if(o)o.scrollTop=y}
 function drawRec(){const T=tot(F),P=pago(F);
  const bNome=` <label class="f" for="fSel">Nome da cliente</label>${cliList()}<input class="in" id="fNome" data-f="nome" list="dlCli" value="${esc(naLista(F.nome)?'':F.nome)}" autocomplete="off" placeholder="Ou escreva o nome (cliente nova)" aria-label="Nome da cliente">
  <label class="f" for="fTel">Telefone ou WhatsApp <small>(se for cliente nova)</small></label><input class="in" id="fTel" data-f="tel" inputmode="tel" value="${esc(F.tel)}" placeholder="(11) 90000-0000">`,bHora=` <div class="two"><div><label class="f" for="fData">Dia</label><input class="in" id="fData" type="date" data-f="data" value="${F.data}"></div><div><label class="f" for="fHora">Hora</label><input class="in" id="fHora" type="time" data-f="hora" value="${F.hora}"></div></div>
- <label class="f" for="fDur">Quanto tempo vai levar? <small>(de 5 em 5 minutos)</small></label><select class="in" id="fDur" data-f="dur">${(DURS.includes(+F.dur)?DURS:[...DURS,+F.dur].sort((a,b)=>a-b)).map(m=>`<option value="${m}"${+F.dur===m?' selected':''}>${durTxt(m)}</option>`).join('')}</select><p class="hint" id="fHint"></p>`,bServ=` <label class="f" for="fSvSel">Serviços <small>(escolha um de cada vez)</small></label><select class="in" id="fSvSel"><option value="">Escolher serviço da lista (${S.servicos.length})</option>${S.servicos.map((s,i)=>[s,i]).sort((a,b)=>a[0].nome.localeCompare(b[0].nome,'pt',{sensitivity:'base'})).map(([s,i])=>`<option value="${i}">${esc(s.nome)} · ${R(s.preco)}</option>`).join('')}<option value="outro">+ Outro serviço (escrever)</option></select>
+ <label class="f" for="fDur">Quanto tempo vai levar? <small>(de 5 em 5 minutos)</small></label><select class="in" id="fDur" data-f="dur">${(DURS.includes(+F.dur)?DURS:[...DURS,+F.dur].sort((a,b)=>a-b)).map(m=>`<option value="${m}"${+F.dur===m?' selected':''}>${durTxt(m)}</option>`).join('')}</select><p class="hint" id="fHint"></p>`,bServ=` <label class="f" for="fSvBtn">Serviços</label><button type="button" class="in selbtn" id="fSvBtn" data-act="svAbrir">Escolher serviços da lista <span aria-hidden="true">▾</span></button>
  <label class="f">Serviços escolhidos</label>
- ${F.itens.map((i,k)=>`<div class="it2">${i.livre?`<input class="in" data-i="${k}" data-k="nome" value="${esc(i.nome)}" placeholder="Qual serviço?" aria-label="Nome do serviço">`:`<span class="nm">${esc(i.nome)}${(+i.qtd||1)>1?' ×'+i.qtd:''}</span>`}<input class="in" data-i="${k}" data-k="preco" inputmode="decimal" value="${esc(String(i.preco).replace('.',','))}" aria-label="Preço"><button class="rm" data-act="fRm" data-i="${k}" aria-label="Tirar">×</button></div>`).join('')||'<p class="note" style="margin:0">Nenhum serviço ainda. Escolha na lista acima.</p>'}
+ ${F.itens.map((i,k)=>`<div class="it2">${i.livre?`<input class="in" data-i="${k}" data-k="nome" value="${esc(i.nome)}" placeholder="Qual serviço?" aria-label="Nome do serviço">`:`<span class="nm">${esc(i.nome)}${(+i.qtd||1)>1?' ×'+i.qtd:''}</span>`}<input class="in" data-i="${k}" data-k="preco" inputmode="decimal" value="${esc(String(i.preco).replace('.',','))}" aria-label="Preço"><button class="rm" data-act="fRm" data-i="${k}" aria-label="Tirar">×</button></div>`).join('')||'<p class="note" style="margin:0">Nenhum serviço ainda. Toque em “Escolher serviços da lista”.</p>'}
  <div class="ftot"><span>Total</span><b id="fTot">${R(T)}</b></div>`,bSit=` <label class="f">Situação</label><div class="seg">${[['agendado','Marcado'],['feito','Já atendi'],['faltou','Faltou ou desmarcou']].map(([v,l])=>`<button class="chip${F.status===v?' on':''}" data-act="fSt" data-v="${v}">${l}</button>`).join('')}</div>`,bPag=` ${pagList()}${F.status!=='faltou'?paySec(T,P,false):''}`,bObs=` <label class="f" for="fObs">Anotação <small>(cor do esmalte, alergia…)</small></label><textarea class="in" id="fObs" data-f="obs">${esc(F.obs)}</textarea>`;
  openM(`${mh(F.done?'Atendimento feito':F.id?'Ver ou mudar horário':'Marcar horário')}${F.done?'<p class="note" style="margin:0 0 4px">Confira o pagamento, o horário e os serviços. Se mudou alguma coisa, é só corrigir aqui.</p>':''}
  ${F.done?bSit+bPag+bHora+bNome+bServ+bObs:bNome+bHora+bServ+bSit+bPag+bObs}
@@ -1001,6 +1011,12 @@ const A={
  tutorial(){tutGo(0)},tutNext(){tutGo(tut+1)},tutPrev(){tutGo(tut-1)},tutSkip(){tutGo(99)},
  dia(e){dia=e.dataset.d;render()},
  novo(){openRec(null)},
+ svAbrir(){if(!F||!F.itens)return;const tem=new Set(F.itens.filter(i=>!i.livre).map(i=>semAc(String(i.nome)).toLowerCase()));const ls=S.servicos.map((x,i)=>[x,i]).sort((a,b)=>a[0].nome.localeCompare(b[0].nome,'pt',{sensitivity:'base'}));
+  const d=document.createElement('div');d.className='pick';d.id='svPick';d.innerHTML=`<div class="pickp" role="dialog" aria-modal="true" aria-labelledby="svT"><h4 id="svT">Escolha os serviços</h4><div class="pickl">${ls.map(([x,i])=>`<label class="pki"><input type="checkbox" value="${i}"${tem.has(semAc(x.nome).toLowerCase())?' checked':''}><span>${esc(x.nome)}</span><small>${R(x.preco)}</small></label>`).join('')||'<p class="note">Nenhum serviço cadastrado.</p>'}<button class="lnk" data-act="svOutro">+ Outro serviço (escrever)</button></div><div class="pickf"><button class="btn pri big" data-act="svOk">Pronto</button><button class="btn big" data-act="svX">Cancelar</button></div></div>`;document.body.appendChild(d);const f=d.querySelector('input');if(f)f.focus()},
+ svX(){const d=$('#svPick');if(d)d.remove()},
+ svOk(){const d=$('#svPick');if(!d)return;const ch=[...d.querySelectorAll('input:checked')].map(x=>S.servicos[+x.value]).filter(Boolean),nm=new Set(ch.map(x=>semAc(x.nome).toLowerCase()));
+  F.itens=F.itens.filter(i=>i.livre||nm.has(semAc(String(i.nome)).toLowerCase()));const ja=new Set(F.itens.map(i=>semAc(String(i.nome)).toLowerCase()));ch.forEach(x=>{if(!ja.has(semAc(x.nome).toLowerCase()))F.itens.push({nome:x.nome,preco:+x.preco,qtd:1})});d.remove();redrawRec()},
+ svOutro(){A.svOk();F.itens.push({nome:'',preco:0,qtd:1,livre:1});redrawRec()},
  novoH(e){openRec(null,{data:dia,hora:e.dataset.h})},
  expediente(){F={exp:1};openM(`${mh('Horário de trabalho')}<p class="note" style="margin:0 0 6px">Fora desse horário a agenda não mostra espaço livre.</p><div class="two"><div><label class="f" for="eIni">Começo</label><input class="in" id="eIni" type="time" value="${expIni()}"></div><div><label class="f" for="eFim">Fim</label><input class="in" id="eFim" type="time" value="${expFim()}"></div></div><p class="err" id="fErr" hidden></p><div class="mf"><button class="btn pri big" data-act="expOk">Salvar</button></div>`)},
  expOk(){const a=$('#eIni').value,b=$('#eFim').value;if(!a||!b||hm(b)<=hm(a))return err('O fim precisa ser depois do começo.');S.cfg.hIni=a;S.cfg.hFim=b;closeM();save();render()},
@@ -1072,10 +1088,9 @@ document.addEventListener('input',e=>{const t=e.target;
   if(F.prod&&(t.dataset.f==='preco'||t.dataset.f==='custo')){const l=$('#eLucro');if(l){const lu=num(F.preco)-num(F.custo);l.textContent=num(F.preco)>0?`Lucro de ${R(lu)} em cada um (${Math.round(lu/num(F.preco)*100)}%).`:'Coloque o preço de venda para ver o lucro.'}}}
  if(t.dataset.i!=null&&F.itens){F.itens[+t.dataset.i][t.dataset.k]=t.value;$('#fTot').textContent=R(tot(F))}});
 document.addEventListener('change',e=>{const t=e.target;
- if(t.id==='fSvSel'&&F&&F.itens){const v=t.value;if(!v)return;if(v==='outro')F.itens.push({nome:'',preco:0,qtd:1,livre:1});else{const sv=S.servicos[+v];if(!sv)return;F.itens.push({nome:sv.nome,preco:+sv.preco,qtd:1})}const y=$('#mod')?$('#mod').scrollTop:0,oy=$('#ov')?$('#ov').scrollTop:0;drawRec();if($('#mod'))$('#mod').scrollTop=y;if($('#ov'))$('#ov').scrollTop=oy;return}
  if(t.id==='fSel'&&F){const n=t.value;if(!n)return;const c=S.clientes.find(x=>semAc(x.nome.trim()).toLowerCase()===semAc(n).toLowerCase())||todasCli().find(x=>x.nome===n)||{};F.nome=n;F.clienteId=c.id||'';const i=$('#fNome');if(i)i.value='';if('tel'in F){F.tel=c.tel||'';const tl=$('#fTel');if(tl)tl.value=F.tel}if(typeof recHint==='function')recHint();return}
  if(t.dataset.sv!=null){const s=S.servicos[+t.dataset.sv];if(!s)return;s[t.dataset.k]=t.dataset.k==='preco'?num(t.value):t.value.trim()||s.nome;save()}});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#tut').hidden)tutGo(99);else if(!$('#ov').hidden)closeM()}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if($('#svPick')){$('#svPick').remove();return}if(!$('#tut').hidden)tutGo(99);else if(!$('#ov').hidden)closeM()}});
 $('#tundo').addEventListener('click',()=>{if(undoSnap){S=undoSnap;undoSnap=null;save();toast('Desfeito')}});
 
 A.falar=openFalar;A.vOuvir=vOuvir;A.vEntender=vEntender;A.vMarcar=()=>{const fx=[];if(!F.nome)fx.push('o nome da cliente');else if(F.vz&&F.vz.cands.length>1&&!F.clienteId)fx.push('qual cliente é (toque no nome dela acima)');if(!F.hora)fx.push('a hora');if(!F.itens.length)fx.push('o serviço');if(fx.length)return err('Falta '+fx.join(', ')+'. Toque em “Corrigir” para completar ou em “Falar de novo”.');const ap=F.apId;fSave();if(ap&&$('#ov').hidden){S.cfg.alexa=(S.cfg.alexa||[]).filter(p=>p.id!==ap);save()}};
@@ -1128,7 +1143,7 @@ async function startCloud(){
 addEventListener('online',()=>{if(mode==='cloud'){failed=false;save();pull().catch(console.warn)}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)novaVersao();if(mode==='cloud'&&!document.hidden)pull().then(pedidosAlexa).catch(console.warn)});
 /* Atualiza sozinho quando sai versão nova do site (só se nada estiver aberto na tela). */
-const VERSAO='2026-12-10e';
+const VERSAO='2026-12-10f';
 async function novaVersao(){if(location.protocol==='file:')return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const VERSAO='([^']+)'/);if(m&&m[1]!==VERSAO&&$('#ov').hidden)location.replace(location.pathname+'?v='+encodeURIComponent(m[1]))}catch(e){}}
 setInterval(novaVersao,5*60*1000);
 document.addEventListener('submit',async e=>{
