@@ -295,12 +295,7 @@ footer .fp{display:inline-block;padding:6px 14px;border-radius:999px;font-size:1
 .tm small{display:block;font-size:12px;font-weight:400;color:var(--faint)}
 .lemb{grid-area:lemb}
 .lsub{font-size:13px;color:var(--soft);margin:10px 0 2px;font-weight:500}
-.clbtn{padding:0;min-height:34px;margin-top:2px}
-.clist{max-height:300px;overflow-y:auto;border:1px solid var(--line);border-radius:16px;background:var(--solid);margin:4px 0 6px}
-.cl-l{position:sticky;top:0;background:var(--surf2);font-size:12px;font-weight:600;color:var(--soft);padding:4px 14px}
-.cl-i{display:flex;justify-content:space-between;gap:10px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:12px 14px;font-size:16px;color:var(--ink);cursor:pointer}
-.cl-i small{color:var(--soft);font-size:13px}
-.cl-i:hover,.cl-i:focus-visible{background:var(--surf2)}
+.clsel{margin-bottom:8px}
 .b-vago{width:100%;text-align:left;background:transparent;border:2px dashed color-mix(in srgb,var(--pk2) 70%,transparent);color:var(--ink);cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .b-vago b{font-weight:600}.b-vago span{font-size:13px;color:var(--soft)}
 .b-vago:hover{background:color-mix(in srgb,var(--pk1) 25%,transparent)}
@@ -660,10 +655,9 @@ const err=t=>{const e=$('#fErr');if(e){e.textContent=t;e.hidden=false;e.scrollIn
 function stockEff(a){const m={};if(a&&a.status!=='faltou')a.itens.forEach(i=>{if(i.prodId)m[i.prodId]=(m[i.prodId]||0)+(+i.qtd||1)});return m}
 function applyStock(oldA,newA){const o=stockEff(oldA),n=stockEff(newA);new Set([...Object.keys(o),...Object.keys(n)]).forEach(id=>{const p=S.estoque.find(x=>x.id===id);if(p)p.qtd=Math.max(0,p.qtd+(o[id]||0)-(n[id]||0))})}
 function findCli(nome,tel,id){nome=nome.trim();let c=S.clientes.find(x=>x.id===id&&x.nome.toLowerCase()===nome.toLowerCase())||S.clientes.find(x=>x.nome.trim().toLowerCase()===nome.toLowerCase());if(!c){c={id:uid(),nome,tel:tel.trim(),obs:'',aniv:''};S.clientes.push(c)}else if(tel.trim()&&!c.tel)c.tel=tel.trim();return c}
-const cliList=()=>`<datalist id="dlCli">${S.clientes.map(c=>`<option value="${esc(c.nome)}">`).join('')}</datalist><button class="lnk clbtn" data-act="fLista" aria-expanded="false" aria-controls="fLista">Escolher da lista de clientes ▾</button><div class="clist" id="fLista" hidden></div>`;
-function drawLista(){const b=$('#fLista');if(!b)return;const cs=[...S.clientes].sort((a,b)=>a.nome.localeCompare(b.nome,'pt',{sensitivity:'base'}));let l='',h='';
- for(const c of cs){const L=semAc(c.nome.trim()[0]||'#').toUpperCase();if(L!==l){l=L;h+=`<div class="cl-l">${esc(L)}</div>`}h+=`<button class="cl-i" data-act="fPick" data-id="${esc(c.id)}">${esc(c.nome)}${c.tel?`<small>${esc(c.tel)}</small>`:''}</button>`}
- b.innerHTML=h||'<p class="note" style="margin:8px">Nenhuma cliente cadastrada ainda.</p>'}
+function todasCli(){const m=new Map();const add=(n,tel)=>{n=String(n||'').trim();if(!n)return;const k=semAc(n).toLowerCase();if(!m.has(k))m.set(k,{nome:n,tel:tel||''});else if(tel&&!m.get(k).tel)m.get(k).tel=tel};
+ S.clientes.forEach(c=>add(c.nome,c.tel));S.atend.forEach(a=>{if(!isV(a))add(nomeOf(a),'')});return[...m.values()].sort((a,b)=>a.nome.localeCompare(b.nome,'pt',{sensitivity:'base'}))}
+const cliList=()=>{const cs=todasCli(),cur=semAc(String(F&&F.nome||'').trim()).toLowerCase();return`<datalist id="dlCli">${cs.map(c=>`<option value="${esc(c.nome)}">`).join('')}</datalist><select class="in clsel" id="fSel" aria-label="Escolher cliente da lista"><option value="">Escolher cliente da lista (${cs.length})</option>${cs.map(c=>`<option value="${esc(c.nome)}"${cur&&semAc(c.nome).toLowerCase()===cur?' selected':''}>${esc(c.nome)}</option>`).join('')}</select>`};
 function paySec(T,P,isSale){return`<label class="f">${F.pag.length?'Recebeu mais alguma coisa agora?':'Ela já pagou?'} <small>(falta ${R(Math.max(0,T-P))})</small></label><div class="seg">${[['tudo','Pagou tudo'],['parte','Pagou uma parte'],['nada',isSale||F.status==='feito'?'Vai pagar depois':'Ainda não']].map(([v,l])=>`<button class="chip${F.pay===v?' on':''}" data-act="fPay" data-v="${v}">${l}</button>`).join('')}</div>
  ${F.pay==='parte'?`<label class="f" for="fVal">Quanto ela deu?</label><input class="in" id="fVal" data-f="val" inputmode="decimal" value="${esc(F.val)}" placeholder="0,00">`:''}
  ${F.pay!=='nada'?`<label class="f">Como pagou?</label>${chipsF(F.forma,'fForma')}`:''}`}
@@ -679,7 +673,7 @@ function openRec(id,pre={}){
  drawRec()}
 function drawRec(){const T=tot(F),P=pago(F);
  openM(`${mh(F.done?'Atendimento feito':F.id?'Ver ou mudar horário':'Marcar horário')}${F.done?'<p class="note" style="margin:0 0 4px">Confira o nome, os serviços e os valores. Se mudou alguma coisa, é só corrigir aqui.</p>':''}
- <label class="f" for="fNome">Nome da cliente</label><input class="in" id="fNome" data-f="nome" list="dlCli" value="${esc(F.nome)}" autocomplete="off" placeholder="Comece a escrever o nome" autofocus>${cliList()}
+ <label class="f" for="fSel">Nome da cliente</label>${cliList()}<input class="in" id="fNome" data-f="nome" list="dlCli" value="${esc(F.nome)}" autocomplete="off" placeholder="Ou escreva o nome (cliente nova)" aria-label="Nome da cliente">
  <label class="f" for="fTel">Telefone ou WhatsApp <small>(se for cliente nova)</small></label><input class="in" id="fTel" data-f="tel" inputmode="tel" value="${esc(F.tel)}" placeholder="(11) 90000-0000">
  <div class="two"><div><label class="f" for="fData">Dia</label><input class="in" id="fData" type="date" data-f="data" value="${F.data}"></div><div><label class="f" for="fHora">Hora</label><input class="in" id="fHora" type="time" data-f="hora" value="${F.hora}"></div></div>
  <label class="f" for="fDur">Quanto tempo vai levar? <small>(de 5 em 5 minutos)</small></label><select class="in" id="fDur" data-f="dur">${(DURS.includes(+F.dur)?DURS:[...DURS,+F.dur].sort((a,b)=>a-b)).map(m=>`<option value="${m}"${+F.dur===m?' selected':''}>${durTxt(m)}</option>`).join('')}</select><p class="hint" id="fHint"></p>
@@ -713,7 +707,7 @@ function openVenda(id,pre={}){
  drawVenda()}
 function drawVenda(){const prods=S.estoque.filter(p=>p.tipo==='revenda'),T=tot(F),P=pago(F);
  openM(`${mh(F.id?'Ver ou mudar venda':'Vender produto')}
- <label class="f" for="fNome">Para quem? <small>(pode deixar em branco se pagou na hora)</small></label><input class="in" id="fNome" data-f="nome" list="dlCli" value="${esc(F.nome)}" autocomplete="off" placeholder="Nome da cliente" autofocus>${cliList()}
+ <label class="f" for="fSel">Para quem? <small>(pode deixar em branco se pagou na hora)</small></label>${cliList()}<input class="in" id="fNome" data-f="nome" list="dlCli" value="${esc(F.nome)}" autocomplete="off" placeholder="Ou escreva o nome" aria-label="Nome da cliente">
  <div class="two"><div><label class="f" for="fTel">Telefone <small>(se for nova)</small></label><input class="in" id="fTel" data-f="tel" inputmode="tel" value="${esc(F.tel)}" placeholder="(11) 90000-0000"></div><div><label class="f" for="fData">Dia da venda</label><input class="in" id="fData" type="date" data-f="data" value="${F.data}"></div></div>
  <label class="f">Produtos <small>(toque para pôr)</small></label><div class="chips">${prods.map(p=>`<button class="chip" data-act="vProd" data-id="${p.id}"${p.qtd<=0?' disabled style="opacity:.45"':''}>${esc(p.nome)} <small>${R(p.preco)} · tem ${p.qtd}</small></button>`).join('')||'<span class="note">Cadastre produtos para vender na aba Produtos.</span>'}<button class="chip" data-act="vOutro">+ Outro produto</button></div>
  <label class="f">O que ela está levando</label>
@@ -1011,8 +1005,6 @@ const A={
  dia(e){dia=e.dataset.d;render()},
  novo(){openRec(null)},
  novoH(e){openRec(null,{data:dia,hora:e.dataset.h})},
- fLista(e){const b=$('#fLista');if(!b)return;if(b.hidden)drawLista();b.hidden=!b.hidden;e.setAttribute('aria-expanded',String(!b.hidden));e.textContent=b.hidden?'Escolher da lista de clientes ▾':'Fechar a lista ▴'},
- fPick(e){const c=S.clientes.find(x=>x.id===e.dataset.id);if(!c||!F)return;F.nome=c.nome;F.clienteId=c.id;const n=$('#fNome');if(n)n.value=c.nome;if('tel'in F){F.tel=c.tel||'';const t=$('#fTel');if(t)t.value=F.tel}const b=$('#fLista');if(b)b.hidden=true;const k=$('.clbtn');if(k){k.textContent='Escolher da lista de clientes ▾';k.setAttribute('aria-expanded','false')}},
  expediente(){F={exp:1};openM(`${mh('Horário de trabalho')}<p class="note" style="margin:0 0 6px">Fora desse horário a agenda não mostra espaço livre.</p><div class="two"><div><label class="f" for="eIni">Começo</label><input class="in" id="eIni" type="time" value="${expIni()}"></div><div><label class="f" for="eFim">Fim</label><input class="in" id="eFim" type="time" value="${expFim()}"></div></div><p class="err" id="fErr" hidden></p><div class="mf"><button class="btn pri big" data-act="expOk">Salvar</button></div>`)},
  expOk(){const a=$('#eIni').value,b=$('#eFim').value;if(!a||!b||hm(b)<=hm(a))return err('O fim precisa ser depois do começo.');S.cfg.hIni=a;S.cfg.hFim=b;closeM();save();render()},
  venda(){openVenda(null)},
@@ -1082,6 +1074,7 @@ document.addEventListener('input',e=>{const t=e.target;
   if(F.prod&&(t.dataset.f==='preco'||t.dataset.f==='custo')){const l=$('#eLucro');if(l){const lu=num(F.preco)-num(F.custo);l.textContent=num(F.preco)>0?`Lucro de ${R(lu)} em cada um (${Math.round(lu/num(F.preco)*100)}%).`:'Coloque o preço de venda para ver o lucro.'}}}
  if(t.dataset.i!=null&&F.itens){F.itens[+t.dataset.i][t.dataset.k]=t.value;$('#fTot').textContent=R(tot(F))}});
 document.addEventListener('change',e=>{const t=e.target;
+ if(t.id==='fSel'&&F){const n=t.value;if(!n)return;const c=S.clientes.find(x=>semAc(x.nome.trim()).toLowerCase()===semAc(n).toLowerCase())||todasCli().find(x=>x.nome===n)||{};F.nome=n;F.clienteId=c.id||'';const i=$('#fNome');if(i)i.value=n;if('tel'in F){F.tel=c.tel||'';const tl=$('#fTel');if(tl)tl.value=F.tel}if(typeof recHint==='function')recHint();return}
  if(t.dataset.sv!=null){const s=S.servicos[+t.dataset.sv];if(!s)return;s[t.dataset.k]=t.dataset.k==='preco'?num(t.value):t.value.trim()||s.nome;save()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#tut').hidden)tutGo(99);else if(!$('#ov').hidden)closeM()}});
 $('#tundo').addEventListener('click',()=>{if(undoSnap){S=undoSnap;undoSnap=null;save();toast('Desfeito')}});
@@ -1136,7 +1129,7 @@ async function startCloud(){
 addEventListener('online',()=>{if(mode==='cloud'){failed=false;save();pull().catch(console.warn)}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)novaVersao();if(mode==='cloud'&&!document.hidden)pull().then(pedidosAlexa).catch(console.warn)});
 /* Atualiza sozinho quando sai versão nova do site (só se nada estiver aberto na tela). */
-const VERSAO='2026-12-10a';
+const VERSAO='2026-12-10b';
 async function novaVersao(){if(location.protocol==='file:')return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const VERSAO='([^']+)'/);if(m&&m[1]!==VERSAO&&$('#ov').hidden)location.replace(location.pathname+'?v='+encodeURIComponent(m[1]))}catch(e){}}
 setInterval(novaVersao,5*60*1000);
 document.addEventListener('submit',async e=>{
