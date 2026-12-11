@@ -657,6 +657,7 @@ function applyStock(oldA,newA){const o=stockEff(oldA),n=stockEff(newA);new Set([
 function findCli(nome,tel,id){nome=nome.trim();let c=S.clientes.find(x=>x.id===id&&x.nome.toLowerCase()===nome.toLowerCase())||S.clientes.find(x=>x.nome.trim().toLowerCase()===nome.toLowerCase());if(!c){c={id:uid(),nome,tel:tel.trim(),obs:'',aniv:''};S.clientes.push(c)}else if(tel.trim()&&!c.tel)c.tel=tel.trim();return c}
 function todasCli(){const m=new Map();const add=(n,tel)=>{n=String(n||'').trim();if(!n)return;const k=semAc(n).toLowerCase();if(!m.has(k))m.set(k,{nome:n,tel:tel||''});else if(tel&&!m.get(k).tel)m.get(k).tel=tel};
  S.clientes.forEach(c=>add(c.nome,c.tel));S.atend.forEach(a=>{if(!isV(a))add(nomeOf(a),'')});return[...m.values()].sort((a,b)=>a.nome.localeCompare(b.nome,'pt',{sensitivity:'base'}))}
+const naLista=n=>{n=semAc(String(n||'').trim()).toLowerCase();return!!n&&todasCli().some(c=>semAc(c.nome).toLowerCase()===n)};
 const cliList=()=>{const cs=todasCli(),cur=semAc(String(F&&F.nome||'').trim()).toLowerCase();return`<datalist id="dlCli">${cs.map(c=>`<option value="${esc(c.nome)}">`).join('')}</datalist><select class="in clsel" id="fSel" aria-label="Escolher cliente da lista"><option value="">Escolher cliente da lista (${cs.length})</option>${cs.map(c=>`<option value="${esc(c.nome)}"${cur&&semAc(c.nome).toLowerCase()===cur?' selected':''}>${esc(c.nome)}</option>`).join('')}</select>`};
 function paySec(T,P,isSale){return`<label class="f">${F.pag.length?'Recebeu mais alguma coisa agora?':'Ela já pagou?'} <small>(falta ${R(Math.max(0,T-P))})</small></label><div class="seg">${[['tudo','Pagou tudo'],['parte','Pagou uma parte'],['nada',isSale||F.status==='feito'?'Vai pagar depois':'Ainda não']].map(([v,l])=>`<button class="chip${F.pay===v?' on':''}" data-act="fPay" data-v="${v}">${l}</button>`).join('')}</div>
  ${F.pay==='parte'?`<label class="f" for="fVal">Quanto ela deu?</label><input class="in" id="fVal" data-f="val" inputmode="decimal" value="${esc(F.val)}" placeholder="0,00">`:''}
@@ -672,7 +673,7 @@ function openRec(id,pre={}){
  if(!a&&pre.clienteId){const c=S.clientes.find(x=>x.id===pre.clienteId);if(c){F.nome=c.nome;F.tel=c.tel||''}}
  drawRec()}
 function drawRec(){const T=tot(F),P=pago(F);
- const bNome=` <label class="f" for="fSel">Nome da cliente</label>${cliList()}<input class="in" id="fNome" data-f="nome" list="dlCli" value="${esc(F.nome)}" autocomplete="off" placeholder="Ou escreva o nome (cliente nova)" aria-label="Nome da cliente">
+ const bNome=` <label class="f" for="fSel">Nome da cliente</label>${cliList()}<input class="in" id="fNome" data-f="nome" list="dlCli" value="${esc(naLista(F.nome)?'':F.nome)}" autocomplete="off" placeholder="Ou escreva o nome (cliente nova)" aria-label="Nome da cliente">
  <label class="f" for="fTel">Telefone ou WhatsApp <small>(se for cliente nova)</small></label><input class="in" id="fTel" data-f="tel" inputmode="tel" value="${esc(F.tel)}" placeholder="(11) 90000-0000">`,bHora=` <div class="two"><div><label class="f" for="fData">Dia</label><input class="in" id="fData" type="date" data-f="data" value="${F.data}"></div><div><label class="f" for="fHora">Hora</label><input class="in" id="fHora" type="time" data-f="hora" value="${F.hora}"></div></div>
  <label class="f" for="fDur">Quanto tempo vai levar? <small>(de 5 em 5 minutos)</small></label><select class="in" id="fDur" data-f="dur">${(DURS.includes(+F.dur)?DURS:[...DURS,+F.dur].sort((a,b)=>a-b)).map(m=>`<option value="${m}"${+F.dur===m?' selected':''}>${durTxt(m)}</option>`).join('')}</select><p class="hint" id="fHint"></p>`,bServ=` <label class="f" for="fSvSel">Serviços <small>(escolha um de cada vez)</small></label><select class="in" id="fSvSel"><option value="">Escolher serviço da lista (${S.servicos.length})</option>${S.servicos.map((s,i)=>[s,i]).sort((a,b)=>a[0].nome.localeCompare(b[0].nome,'pt',{sensitivity:'base'})).map(([s,i])=>`<option value="${i}">${esc(s.nome)} · ${R(s.preco)}</option>`).join('')}<option value="outro">+ Outro serviço (escrever)</option></select>
  <label class="f">Serviços escolhidos</label>
@@ -703,7 +704,7 @@ function openVenda(id,pre={}){
  drawVenda()}
 function drawVenda(){const prods=S.estoque.filter(p=>p.tipo==='revenda'),T=tot(F),P=pago(F);
  openM(`${mh(F.id?'Ver ou mudar venda':'Vender produto')}
- <label class="f" for="fSel">Para quem? <small>(pode deixar em branco se pagou na hora)</small></label>${cliList()}<input class="in" id="fNome" data-f="nome" list="dlCli" value="${esc(F.nome)}" autocomplete="off" placeholder="Ou escreva o nome" aria-label="Nome da cliente">
+ <label class="f" for="fSel">Para quem? <small>(pode deixar em branco se pagou na hora)</small></label>${cliList()}<input class="in" id="fNome" data-f="nome" list="dlCli" value="${esc(naLista(F.nome)?'':F.nome)}" autocomplete="off" placeholder="Ou escreva o nome" aria-label="Nome da cliente">
  <div class="two"><div><label class="f" for="fTel">Telefone <small>(se for nova)</small></label><input class="in" id="fTel" data-f="tel" inputmode="tel" value="${esc(F.tel)}" placeholder="(11) 90000-0000"></div><div><label class="f" for="fData">Dia da venda</label><input class="in" id="fData" type="date" data-f="data" value="${F.data}"></div></div>
  <label class="f">Produtos <small>(toque para pôr)</small></label><div class="chips">${prods.map(p=>`<button class="chip" data-act="vProd" data-id="${p.id}"${p.qtd<=0?' disabled style="opacity:.45"':''}>${esc(p.nome)} <small>${R(p.preco)} · tem ${p.qtd}</small></button>`).join('')||'<span class="note">Cadastre produtos para vender na aba Produtos.</span>'}<button class="chip" data-act="vOutro">+ Outro produto</button></div>
  <label class="f">O que ela está levando</label>
@@ -1064,6 +1065,7 @@ document.addEventListener('input',e=>{const t=e.target;
  if(t.id==='busca'){busca=t.value;const p=t.selectionStart;render();const n=$('#busca');n.focus();n.setSelectionRange(p,p);return}
  if(!F)return;
  if(t.dataset.f){F[t.dataset.f]=t.value;
+  if(t.id==='fNome'){const sl=$('#fSel');if(sl)sl.value=''}
   if(t.dataset.f==='prodId'&&F.compra)drawCompra();
   if(t.dataset.f==='nome'&&'itens'in F){const c=S.clientes.find(x=>x.nome.toLowerCase()===t.value.trim().toLowerCase());if(c&&c.tel&&!$('#fTel').value){F.tel=c.tel;$('#fTel').value=c.tel}}
   if(['data','hora','dur'].includes(t.dataset.f)){F.force=0;const b=$('#fConf');if(b)b.innerHTML='';recHint()}
@@ -1071,7 +1073,7 @@ document.addEventListener('input',e=>{const t=e.target;
  if(t.dataset.i!=null&&F.itens){F.itens[+t.dataset.i][t.dataset.k]=t.value;$('#fTot').textContent=R(tot(F))}});
 document.addEventListener('change',e=>{const t=e.target;
  if(t.id==='fSvSel'&&F&&F.itens){const v=t.value;if(!v)return;if(v==='outro')F.itens.push({nome:'',preco:0,qtd:1,livre:1});else{const sv=S.servicos[+v];if(!sv)return;F.itens.push({nome:sv.nome,preco:+sv.preco,qtd:1})}const y=$('#mod')?$('#mod').scrollTop:0,oy=$('#ov')?$('#ov').scrollTop:0;drawRec();if($('#mod'))$('#mod').scrollTop=y;if($('#ov'))$('#ov').scrollTop=oy;return}
- if(t.id==='fSel'&&F){const n=t.value;if(!n)return;const c=S.clientes.find(x=>semAc(x.nome.trim()).toLowerCase()===semAc(n).toLowerCase())||todasCli().find(x=>x.nome===n)||{};F.nome=n;F.clienteId=c.id||'';const i=$('#fNome');if(i)i.value=n;if('tel'in F){F.tel=c.tel||'';const tl=$('#fTel');if(tl)tl.value=F.tel}if(typeof recHint==='function')recHint();return}
+ if(t.id==='fSel'&&F){const n=t.value;if(!n)return;const c=S.clientes.find(x=>semAc(x.nome.trim()).toLowerCase()===semAc(n).toLowerCase())||todasCli().find(x=>x.nome===n)||{};F.nome=n;F.clienteId=c.id||'';const i=$('#fNome');if(i)i.value='';if('tel'in F){F.tel=c.tel||'';const tl=$('#fTel');if(tl)tl.value=F.tel}if(typeof recHint==='function')recHint();return}
  if(t.dataset.sv!=null){const s=S.servicos[+t.dataset.sv];if(!s)return;s[t.dataset.k]=t.dataset.k==='preco'?num(t.value):t.value.trim()||s.nome;save()}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#tut').hidden)tutGo(99);else if(!$('#ov').hidden)closeM()}});
 $('#tundo').addEventListener('click',()=>{if(undoSnap){S=undoSnap;undoSnap=null;save();toast('Desfeito')}});
@@ -1126,7 +1128,7 @@ async function startCloud(){
 addEventListener('online',()=>{if(mode==='cloud'){failed=false;save();pull().catch(console.warn)}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)novaVersao();if(mode==='cloud'&&!document.hidden)pull().then(pedidosAlexa).catch(console.warn)});
 /* Atualiza sozinho quando sai versão nova do site (só se nada estiver aberto na tela). */
-const VERSAO='2026-12-10d';
+const VERSAO='2026-12-10e';
 async function novaVersao(){if(location.protocol==='file:')return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const VERSAO='([^']+)'/);if(m&&m[1]!==VERSAO&&$('#ov').hidden)location.replace(location.pathname+'?v='+encodeURIComponent(m[1]))}catch(e){}}
 setInterval(novaVersao,5*60*1000);
 document.addEventListener('submit',async e=>{
