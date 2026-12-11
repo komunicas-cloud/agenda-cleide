@@ -462,6 +462,8 @@ function conserta(){let mud=false;
  if(!S.cfg.fix1){const tn=['teste alexa','teste funcao'],ok=a=>!(a.obs==='Marcado pela Alexa'&&tn.includes(String(a.nome).toLowerCase()));
   S.atend=S.atend.filter(ok);S.clientes=S.clientes.filter(c=>!tn.includes(String(c.nome).toLowerCase())||S.atend.some(a=>a.clienteId===c.id));
   S.cfg.alexa=(S.cfg.alexa||[]).filter(p=>!/^teste (incompleto|alexa|funcao)/i.test(p.texto));S.cfg.fix1=1;mud=true}
+ if(!S.cfg.fix2){const ids=['mxibtjfz17zay','mxibwu1d8zbm7','mxibxzxffq9yu','mxibzn234wtc1'];
+  S.atend.forEach(a=>{if(ids.includes(a.id)&&a.data==='2027-12-08'){a.data='2026-12-08';(a.pag||[]).forEach(p=>{if(p.data==='2026-12-10')p.data='2026-12-08'})}});S.cfg.fix2=1;mud=true}
  return mud}
 function applyRows(rows){
  if(inflight||dirty.size)return;
@@ -695,6 +697,7 @@ function drawRec(){const T=tot(F),P=pago(F);
  <div class="mf">${F.done?'<button class="btn pri big" data-act="fSalvar">Confirmar</button><button class="btn big" data-act="fSalvarVenda">Confirmar e vender produto</button><button class="btn big" data-act="fechar">Voltar</button>':`<button class="btn pri big" data-act="fSalvar">Salvar</button><button class="btn big" data-act="fechar">Cancelar</button>${F.id?'<button class="btn big danger" data-act="fApagar">Apagar</button>':''}`}</div>`);recHint()}
 function fSave(){
  const nome=F.nome.trim();if(!nome)return err('Escreva o nome da cliente.');
+ if(F.status==='feito'&&F.data>today())return err('O dia está no futuro ('+F.data.split('-').reverse().join('/')+'). Confira o ano no campo Dia.');
  F.itens=F.itens.filter(i=>String(i.nome).trim());if(!F.itens.length)return err('Escolha pelo menos um serviço.');
  if(!F.data||!F.hora)return err('Coloque o dia e a hora.');
  if(F.pay==='parte'&&!(num(F.val)>0))return err('Coloque quanto ela pagou.');
@@ -1143,7 +1146,7 @@ async function startCloud(){
 addEventListener('online',()=>{if(mode==='cloud'){failed=false;save();pull().catch(console.warn)}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)novaVersao();if(mode==='cloud'&&!document.hidden)pull().then(pedidosAlexa).catch(console.warn)});
 /* Atualiza sozinho quando sai versão nova do site (só se nada estiver aberto na tela). */
-const VERSAO='2026-12-10f';
+const VERSAO='2026-12-10g';
 async function novaVersao(){if(location.protocol==='file:')return;try{const t=await(await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const VERSAO='([^']+)'/);if(m&&m[1]!==VERSAO&&$('#ov').hidden)location.replace(location.pathname+'?v='+encodeURIComponent(m[1]))}catch(e){}}
 setInterval(novaVersao,5*60*1000);
 document.addEventListener('submit',async e=>{
